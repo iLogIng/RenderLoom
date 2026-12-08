@@ -107,16 +107,36 @@ build/dev/renderloom render --kind math --source 'E = mc^2'
 build/dev/renderloom render --kind mermaid --runtime process --file diagram.mmd
 
 # 线程运行时 + LunaSVG 位图
-build/dev/renderloom render --kind mermaid --runtime thread \
-  --raster lunasvg --scale 2 --background FFFFFFFF \
-  --file diagram.mmd --png out.png --json
+build/dev/renderloom render --kind mermaid \
+    --runtime thread \
+    --raster lunasvg \
+    --scale 2 \
+    --background FFFFFFFF \
+    --file diagram.mmd \
+    --png out.png \
+    --json
+
+build/dev/renderloom render --kind math \
+    --runtime thread \
+    --raster lunasvg \
+    --scale 2 \
+    --background FFFFFFFF \
+    --file formula.tex \
+    --png out.png \
+    --json
 
 # 批量请求（每行一个 JSON）
-build/dev/renderloom batch --input requests.jsonl --runtime thread --png-dir out/
+build/dev/renderloom batch \
+    --input requests.jsonl \
+    --runtime thread \
+    --png-dir out/
 
 # 吞吐基准
 build/dev/renderloom bench --kind math --count 300 --workers 4
 ```
+
+`--file` 读取的是原始渲染源码（TeX 或 Mermaid），不做 Markdown 解析；
+从 Markdown 中提取公式或图块属于宿主职责。
 
 CLI 不把构建机路径编译进二进制：`--qjs`/`--bundle-dir` 未提供时依次检查
 `RENDERLOOM_QJS`/`RENDERLOOM_BUNDLE_DIR`、可执行文件旁的构建树布局、`PATH`。
