@@ -2,12 +2,13 @@
 
 - 版本：v1
 - 状态：Spike 实现
-- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`../src/protocol.cpp`](../src/protocol.cpp)
+- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`../src/core/WorkerProtocol.cpp`](../src/core/WorkerProtocol.cpp)
 
 ## 1. 范围
 
 本协议定义宿主与 JavaScript 渲染器之间的数据交换，只用于 RenderLoom 自有的
-MathJax / Mermaid bundle。它不是插件协议、不是公共 SDK、不是脚本沙箱。
+MathJax / Mermaid bundle。它是 `runtime-process` 与 bundle 之间的**内部 v1 契约**：
+有文档、有版本校验，但不是公共扩展协议，也不承诺 ABI/线格式冻结。
 
 两种执行宿主共用同一套 envelope：
 
@@ -135,7 +136,7 @@ Mermaid 参数：
 
 ## 4. 错误码
 
-| 线协议 code | 含义 | 映射到库 `ErrorCode` |
+| 线协议 code | 含义 | 映射到 `RenderErrorCode` |
 |---|---|---|
 | `invalid_json` | 请求不是合法 JSON | `invalid_request` |
 | `invalid_request` | 缺字段/类型错误/未知主题 | `invalid_request` |
@@ -146,8 +147,9 @@ Mermaid 参数：
 | `render_failed` | MathJax/Mermaid 渲染失败 | `render_failed` |
 | `internal` | 未分类内部错误 | `internal` |
 
-宿主侧错误（`timeout`、`cancelled`、`worker_crashed`、`resource_limit`、
-`protocol_error`、`runtime_unavailable`）不写入 worker stdout，由调度层直接产生。
+宿主侧错误不写入 worker stdout，由运行时/门面产生：
+`timeout`、`cancelled`、`shutdown`、`memory_limit`、`runtime_crashed`、
+`protocol_error`、`js_startup_failed`、`raster_failed`、`raster_unavailable`。
 
 ## 5. 时序与恢复
 
@@ -162,6 +164,7 @@ start host
 
 - 每个执行宿主同一时间只处理一个请求；
 - 超时、取消、崩溃、协议违规都会丢弃执行宿主；下一个请求重新启动；
+- 请求 ID 由运行时内部生成，与宿主的 `JobHandle` 无关（handle 只在门面层可见）；
 - 不在协议内取消（v1 不定义 `cancel` 消息）；取消通过终止进程或销毁 context 实现；
 - 协议只允许串行请求，并发由多个 lane 提供。
 
@@ -185,7 +188,7 @@ start host
 - `protocolVersion` 变化：新增/删除必需字段、改变语义、改变 `ok`/`error` 结构时递增；
 - v1 内只允许新增可选字段与可选能力；
 - `rendererVersion` 变化必须使宿主缓存失效；
-- bundle 的 SHA-256 记录在构建产物的 `manifest.json`，由打包/宿主校验；
+- bundle 的 SHA-256 记录在 `js/dist/manifest.json`，由打包/宿主校验；
 - 协议不是公共稳定性承诺。
 
 ## 8. 安全性

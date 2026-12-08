@@ -8,8 +8,8 @@
 | 组件 | 版本 | 许可证 | 交付形式 | 义务与备注 |
 |---|---|---|---|---|
 | QuickJS-ng | v0.18.0 (`d7215b0`) | MIT | 源码由 `tools/fetch-deps.sh` 获取，静态链接进库与 CLI | 附 MIT 文本与版权声明 |
-| MathJax (`mathjax-full`) | 3.2.2 | Apache-2.0 | 打包进 `mathjax-worker.mjs` / `mathjax-embed.mjs` | 附 Apache-2.0 文本与 NOTICE（如有）；bundle 保留 legal comments |
-| Mermaid | 13.0.0-alpha.3 | MIT | 打包进 `mermaid-worker.mjs` / `mermaid-embed.mjs` | 附 MIT 文本与版权声明 |
+| MathJax (`mathjax-full`) | 3.2.2 | Apache-2.0 | 打包进 `js/dist/mathjax-worker.mjs` / `mathjax-embed.mjs` | 附 Apache-2.0 文本与 NOTICE（如有）；bundle 保留 legal comments |
+| Mermaid | 13.0.0-alpha.3 | MIT | 打包进 `js/dist/mermaid-worker.mjs` / `mermaid-embed.mjs` | 附 MIT 文本与版权声明 |
 | nlohmann/json | 3.11.3 | MIT | 单头文件 `third_party/nlohmann/json.hpp`（已提交） | 文件头保留 SPDX 与版权 |
 | stb_image_write | v1.19 | Public Domain / MIT | 单头文件 `third_party/stb/stb_image_write.h`（已提交，仅 CLI 使用） | 保留文件头声明 |
 | LunaSVG | 3.5.0 | MIT | 系统动态库（可选 adapter） | 运行时动态链接；分发时附 MIT 文本 |
@@ -21,8 +21,9 @@
 
 - Node.js、npm、esbuild **不进入运行时**，`renderloom` 与库都不加载 Node；
 - 运行时只执行随包分发的 JS bundle（MathJax/Mermaid）与 QuickJS 字节码/源码；
-- Qt 只由可选的 `renderloom_raster_qt` adapter 链接，核心库不依赖 Qt；
-- LunaSVG 只由可选的 `renderloom_raster_lunasvg` adapter 链接。
+- Qt 只由可选的 `renderloom::raster-qtsvg` 组件链接，核心库不依赖 Qt；
+- LunaSVG 只由可选的 `renderloom::raster-lunasvg` 组件链接；
+- JS bundle 由 `js/build.mjs` 构建，Node/npm/esbuild 只在构建期使用。
 
 ## 分发清单（尚未完成）
 
