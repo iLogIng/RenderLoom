@@ -1,0 +1,8 @@
+# clangd project configuration.
+#
+# CMake writes compile_commands.json into the preset build directory, not into
+# the source tree. Point clangd at the default development preset so editor
+# diagnostics and semantic highlighting use the real flags (-std=c++20 and the
+# project include paths) instead of clangd's fallback compilation.
+CompileFlags:
+  CompilationDatabase: build/dev
