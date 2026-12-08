@@ -1,61 +1,32 @@
 #include "test_support.h"
 
-#include "renderloom/renderer.h"
-#include "renderloom/version.h"
+#include "renderloom/Renderer.hpp"
+#include "renderloom/ThreadRuntime.hpp"
+#include "renderloom/Version.hpp"
+#include "runtime_support.h"
 
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <string>
 
+#if defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+
 using namespace renderloom;
+using namespace testsupport;
 
 namespace {
 
-bool bundlesAvailable()
-{
-    return fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-embed.mjs")
-           && fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-embed.mjs");
-}
-
-RendererOptions baseOptions(int workers = 1, int timeoutMs = 0)
-{
-    RendererOptions options;
-    options.runtime = RuntimeKind::thread;
-    options.mathEmbeddedBundle = readFile(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-embed.mjs");
-    options.mermaidEmbeddedBundle
-        = readFile(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-embed.mjs");
-    options.mathWorkers = workers;
-    options.mermaidWorkers = workers;
-    options.maxQueuePerKind = 64;
-    if (timeoutMs > 0) {
-        options.mathTimeout = std::chrono::milliseconds(timeoutMs);
-        options.mermaidTimeout = std::chrono::milliseconds(timeoutMs);
-    }
-    return options;
-}
-
-RenderRequest mathRequest(std::string source)
-{
-    RenderRequest request;
-    request.kind = Kind::math;
-    request.source = std::move(source);
-    return request;
-}
-
-RenderRequest mermaidRequest(std::string source)
-{
-    RenderRequest request;
-    request.kind = Kind::mermaid;
-    request.source = std::move(source);
-    request.mermaidTheme.name = "default";
-    return request;
-}
+#if defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+constexpr bool kEnabled = true;
+#else
+constexpr bool kEnabled = false;
+#endif
 
 void testMathRender()
 {
     std::string error;
-    auto renderer = Renderer::create(baseOptions(), &error);
+    auto renderer = makeThreadRenderer({}, nullptr, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
@@ -72,24 +43,43 @@ void testMathRender()
 void testMermaidRender()
 {
     std::string error;
-    auto renderer = Renderer::create(baseOptions(), &error);
+    auto renderer = makeThreadRenderer({}, nullptr, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
     }
 
-    const auto result = renderer->renderSync(
-        mermaidRequest("flowchart LR\n  A[Start] --> B[End]"));
+    const auto result = renderer->renderSync(mermaidRequest("flowchart LR\n  A[Start] --> B[End]"));
     CHECK_MSG(result.ok, result.error.message);
     CHECK(result.svg.find("mermaid-flowchart") != std::string::npos);
     CHECK_EQ(result.rendererVersion, std::string(kMermaidVersion));
     renderer->shutdown();
 }
 
+void testCapabilities()
+{
+    RuntimeOptions options;
+    options.lanes = 2;
+    std::string error;
+    auto runtime = threadRuntime(Kind::math, options, &error);
+    CHECK_MSG(runtime != nullptr, error);
+    if (!runtime) {
+        return;
+    }
+    const auto capabilities = runtime->capabilities();
+    CHECK(capabilities.isolation == RuntimeIsolation::thread);
+    CHECK(!capabilities.hardCancel);
+    CHECK(capabilities.memoryLimit);
+    CHECK_EQ(capabilities.maxConcurrentJobs, 2u);
+    CHECK_EQ(std::string(runtime->name()), std::string("thread"));
+    CHECK(runtime->kind() == Kind::math);
+    runtime->shutdown();
+}
+
 void testTimeoutAndRecovery()
 {
     std::string error;
-    auto renderer = Renderer::create(baseOptions(), &error);
+    auto renderer = makeThreadRenderer({}, nullptr, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
@@ -99,7 +89,7 @@ void testTimeoutAndRecovery()
     slow.limits.timeout = std::chrono::milliseconds(1);
     const auto timedOut = renderer->renderSync(std::move(slow));
     CHECK(!timedOut.ok);
-    CHECK_EQ(static_cast<int>(timedOut.error.code), static_cast<int>(ErrorCode::timeout));
+    CHECK_EQ(static_cast<int>(timedOut.error.code), static_cast<int>(RenderErrorCode::timeout));
 
     // The interrupted context is discarded; the next request gets a fresh one.
     const auto recovered = renderer->renderSync(mathRequest("y = x"));
@@ -111,10 +101,11 @@ void testTimeoutAndRecovery()
 
 void testMemoryLimit()
 {
-    RendererOptions options = baseOptions();
-    options.memoryLimitBytes = 2ull * 1024 * 1024;
+    RuntimeOptions options;
+    options.memoryBytes = 2ull * 1024 * 1024;
+
     std::string error;
-    auto renderer = Renderer::create(options, &error);
+    auto renderer = makeThreadRenderer(options, nullptr, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
@@ -123,12 +114,11 @@ void testMemoryLimit()
     const auto result = renderer->renderSync(mathRequest("x"));
     CHECK(!result.ok);
     const auto code = result.error.code;
-    CHECK_MSG(code == ErrorCode::runtime_unavailable || code == ErrorCode::resource_limit,
+    CHECK_MSG(code == RenderErrorCode::js_startup_failed || code == RenderErrorCode::memory_limit,
               std::string(toString(code)) + ": " + result.error.message);
     renderer->shutdown();
 
-    // A renderer with the default limit is unaffected: limits are per runtime.
-    auto healthy = Renderer::create(baseOptions(), &error);
+    auto healthy = makeThreadRenderer({}, nullptr, &error);
     CHECK(healthy != nullptr);
     if (healthy) {
         const auto ok = healthy->renderSync(mathRequest("x"));
@@ -140,7 +130,7 @@ void testMemoryLimit()
 void testCancel()
 {
     std::string error;
-    auto renderer = Renderer::create(baseOptions(1), &error);
+    auto renderer = makeThreadRenderer(RuntimeOptions{1, 64, 0, 0}, nullptr, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
@@ -152,10 +142,10 @@ void testCancel()
     int cancelled = 0;
     int succeeded = 0;
 
-    auto callback = [&](JobId, RenderResult result) {
+    auto callback = [&](JobHandle, RenderResult result) {
         std::lock_guard lock(mutex);
         ++finished;
-        if (result.error.code == ErrorCode::cancelled) {
+        if (result.error.code == RenderErrorCode::cancelled) {
             ++cancelled;
         } else if (result.ok) {
             ++succeeded;
@@ -163,11 +153,11 @@ void testCancel()
         cv.notify_one();
     };
 
-    const JobId first = renderer->submit(mathRequest("a^2"), callback);
-    const JobId second = renderer->submit(mathRequest("b^2"), callback);
-    CHECK(first != kInvalidJobId);
-    CHECK(second != kInvalidJobId);
-    renderer->cancel(second);
+    const JobHandle first = renderer->submit(mathRequest("a^2"), callback);
+    const JobHandle second = renderer->submit(mathRequest("b^2"), callback);
+    CHECK(first.valid());
+    CHECK(second.valid());
+    CHECK(renderer->cancel(second));
 
     {
         std::unique_lock lock(mutex);
@@ -179,21 +169,72 @@ void testCancel()
     renderer->shutdown();
 }
 
+void testHandleGeneration()
+{
+    std::string error;
+    auto renderer = makeThreadRenderer({}, nullptr, &error);
+    CHECK(renderer != nullptr);
+    if (!renderer) {
+        return;
+    }
+
+    // Capture the handle of an accepted job and wait for its completion.
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool done = false;
+    JobHandle delivered;
+    const JobHandle submitted = renderer->submit(
+        mathRequest("x"), [&](JobHandle handle, RenderResult result) {
+            std::lock_guard lock(mutex);
+            CHECK(result.ok);
+            delivered = handle;
+            done = true;
+            cv.notify_one();
+        });
+    CHECK(submitted.valid());
+    {
+        std::unique_lock lock(mutex);
+        CHECK(cv.wait_for(lock, std::chrono::seconds(30), [&]() { return done; }));
+    }
+
+    // Delivered handles are stale: completion bumped the slot generation.
+    CHECK(!renderer->cancel(submitted));
+    CHECK(!renderer->cancel(delivered));
+
+    // Reuse the same slots with new jobs; the old handle must stay harmless.
+    for (int i = 0; i < 5; ++i) {
+        const auto result = renderer->renderSync(mathRequest("y"));
+        CHECK(result.ok);
+    }
+    CHECK(!renderer->cancel(delivered));
+    renderer->shutdown();
+}
+
 } // namespace
 
 int main()
 {
-    if (!isThreadRuntimeAvailable()) {
-        return skipTest("test_thread_runtime", "no embedded QuickJS runtime in this build");
+    if (!kEnabled) {
+        return skipTest("test_thread_runtime", "thread runtime component is not built");
     }
-    if (!bundlesAvailable()) {
+    if (!embeddedBundlesAvailable()) {
         return skipTest("test_thread_runtime", "embedded bundles are not built");
     }
 
     testMathRender();
     testMermaidRender();
+    testCapabilities();
     testTimeoutAndRecovery();
     testMemoryLimit();
     testCancel();
+    testHandleGeneration();
     return testResult("test_thread_runtime");
 }
+#else
+
+int main()
+{
+    return skipTest("test_thread_runtime", "thread runtime component is not built");
+}
+
+#endif

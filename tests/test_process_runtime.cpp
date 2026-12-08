@@ -1,117 +1,39 @@
 #include "test_support.h"
 
-#include "renderloom/renderer.h"
-#include "renderloom/version.h"
+#include "renderloom/ProcessRuntime.hpp"
+#include "renderloom/Renderer.hpp"
+#include "renderloom/Version.hpp"
+#include "runtime_support.h"
 
 #include <chrono>
 #include <condition_variable>
-#include <filesystem>
 #include <mutex>
 #include <string>
 #include <thread>
 
+#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
+
 using namespace renderloom;
+using namespace testsupport;
 
 namespace {
 
-#if !defined(RENDERLOOM_TEST_QJS)
-constexpr bool kHasQjs = false;
+#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
+constexpr bool kEnabled = true;
 #else
-constexpr bool kHasQjs = true;
+constexpr bool kEnabled = false;
 #endif
-
-bool bundlesAvailable()
-{
-    return fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-worker.mjs")
-           && fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-worker.mjs");
-}
-
-RendererOptions baseOptions(int workers = 1, int timeoutMs = 0)
-{
-    RendererOptions options;
-    options.runtime = RuntimeKind::process;
-#if defined(RENDERLOOM_TEST_QJS)
-    options.qjsPath = RENDERLOOM_TEST_QJS;
-#endif
-    options.workerBundleDirectory = RENDERLOOM_TEST_DIST;
-    options.mathWorkers = workers;
-    options.mermaidWorkers = workers;
-    options.maxQueuePerKind = 64;
-    if (timeoutMs > 0) {
-        options.mathTimeout = std::chrono::milliseconds(timeoutMs);
-        options.mermaidTimeout = std::chrono::milliseconds(timeoutMs);
-    }
-    return options;
-}
-
-RenderRequest mathRequest(std::string source, bool display = true)
-{
-    RenderRequest request;
-    request.kind = Kind::math;
-    request.source = std::move(source);
-    request.display = display;
-    return request;
-}
-
-RenderRequest mermaidRequest(std::string source, std::string theme = "default")
-{
-    RenderRequest request;
-    request.kind = Kind::mermaid;
-    request.source = std::move(source);
-    request.mermaidTheme.name = std::move(theme);
-    return request;
-}
-
-std::string fixture(const std::string& relative)
-{
-    return std::string(RENDERLOOM_TEST_FIXTURES) + "/" + relative;
-}
-
-std::string makeCrashBundleDirectory()
-{
-    const auto directory
-        = std::filesystem::path("renderloom-test-crash-bundles").string();
-    std::error_code error;
-    std::filesystem::create_directories(directory, error);
-    copyFile(fixture("workers/worker_crash_mathjax.mjs"), directory + "/mathjax-worker.mjs");
-    copyFile(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-worker.mjs",
-             directory + "/mermaid-worker.mjs");
-    return directory;
-}
-
-std::string makeHangBundleDirectory()
-{
-    const auto directory = std::filesystem::path("renderloom-test-hang-bundles").string();
-    std::error_code error;
-    std::filesystem::create_directories(directory, error);
-    copyFile(fixture("workers/worker_hang_mathjax.mjs"), directory + "/mathjax-worker.mjs");
-    copyFile(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-worker.mjs",
-             directory + "/mermaid-worker.mjs");
-    return directory;
-}
-
-std::string makeBadReadyBundleDirectory()
-{
-    const auto directory = std::filesystem::path("renderloom-test-badready-bundles").string();
-    std::error_code error;
-    std::filesystem::create_directories(directory, error);
-    copyFile(fixture("workers/worker_bad_ready.mjs"), directory + "/mathjax-worker.mjs");
-    copyFile(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-worker.mjs",
-             directory + "/mermaid-worker.mjs");
-    return directory;
-}
 
 void testMathRender()
 {
     std::string error;
-    auto renderer = Renderer::create(baseOptions(), &error);
+    auto renderer = makeProcessRenderer({}, nullptr, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
     }
 
-    const auto result = renderer->renderSync(
-        mathRequest(readFile(fixture("math/quadratic.tex"))));
+    const auto result = renderer->renderSync(mathRequest(readFile(fixture("math/quadratic.tex"))));
     CHECK_MSG(result.ok, result.error.message);
     CHECK(result.svg.find("<svg") == 0);
     CHECK(result.svg.find("width=\"") != std::string::npos);
@@ -129,31 +51,30 @@ void testMathRender()
 void testMermaidRender()
 {
     std::string error;
-    auto renderer = Renderer::create(baseOptions(), &error);
+    auto renderer = makeProcessRenderer({}, nullptr, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
     }
 
-    RenderRequest request = mermaidRequest(readFile(fixture("mermaid/flowchart.mmd")));
-    request.raster.enabled = false;
-    const auto result = renderer->renderSync(std::move(request));
+    const auto result = renderer->renderSync(
+        mermaidRequest(readFile(fixture("mermaid/flowchart.mmd"))));
     CHECK_MSG(result.ok, result.error.message);
     CHECK(result.svg.find("mermaid-flowchart") != std::string::npos);
     CHECK(result.svg.find("width=\"100%\"") == std::string::npos);
     CHECK_EQ(result.rendererVersion, std::string(kMermaidVersion));
 
-    RenderRequest dark = mermaidRequest(readFile(fixture("mermaid/flowchart.mmd")), "dark");
-    const auto darkResult = renderer->renderSync(std::move(dark));
-    CHECK_MSG(darkResult.ok, darkResult.error.message);
-    CHECK(darkResult.svg != result.svg);
+    const auto dark = renderer->renderSync(
+        mermaidRequest(readFile(fixture("mermaid/flowchart.mmd")), "dark"));
+    CHECK_MSG(dark.ok, dark.error.message);
+    CHECK(dark.svg != result.svg);
     renderer->shutdown();
 }
 
 void testInvalidRequests()
 {
     std::string error;
-    auto renderer = Renderer::create(baseOptions(), &error);
+    auto renderer = makeProcessRenderer({}, nullptr, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
@@ -161,31 +82,28 @@ void testInvalidRequests()
 
     const auto empty = renderer->renderSync(mathRequest(""));
     CHECK(!empty.ok);
-    CHECK_EQ(static_cast<int>(empty.error.code), static_cast<int>(ErrorCode::invalid_request));
+    CHECK_EQ(static_cast<int>(empty.error.code), static_cast<int>(RenderErrorCode::invalid_request));
 
-    RenderRequest badTheme = mermaidRequest("flowchart LR\nA-->B", "bogus");
-    const auto rejected = renderer->renderSync(std::move(badTheme));
-    CHECK(!rejected.ok);
-    CHECK_EQ(static_cast<int>(rejected.error.code),
-             static_cast<int>(ErrorCode::invalid_request));
+    const auto badTheme = renderer->renderSync(mermaidRequest("flowchart LR\nA-->B", "bogus"));
+    CHECK(!badTheme.ok);
+    CHECK_EQ(static_cast<int>(badTheme.error.code),
+             static_cast<int>(RenderErrorCode::invalid_request));
 
-    RenderRequest oversized = mathRequest("x");
+    RenderRequest oversized = mathRequest("0123456789");
     oversized.limits.maxSourceBytes = 4;
-    oversized.source = "0123456789";
     const auto tooLarge = renderer->renderSync(std::move(oversized));
     CHECK(!tooLarge.ok);
     CHECK_EQ(static_cast<int>(tooLarge.error.code),
-             static_cast<int>(ErrorCode::source_too_large));
+             static_cast<int>(RenderErrorCode::source_too_large));
 
-    const JobId id = renderer->submit(mathRequest(""), [](JobId, RenderResult) {});
-    CHECK_EQ(id, kInvalidJobId);
+    CHECK_EQ(renderer->submit(mathRequest(""), [](JobHandle, RenderResult) {}), JobHandle{});
     renderer->shutdown();
 }
 
 void testAsyncSubmit()
 {
     std::string error;
-    auto renderer = Renderer::create(baseOptions(), &error);
+    auto renderer = makeProcessRenderer({}, nullptr, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
@@ -195,32 +113,34 @@ void testAsyncSubmit()
     std::condition_variable cv;
     bool done = false;
     RenderResult received;
-    const JobId id = renderer->submit(
-        mathRequest("x^2 + y^2 = z^2"), [&](JobId job, RenderResult result) {
-            CHECK_EQ(job, id);
+    JobHandle receivedHandle;
+
+    const JobHandle handle = renderer->submit(
+        mathRequest("x^2 + y^2 = z^2"), [&](JobHandle job, RenderResult result) {
             std::lock_guard lock(mutex);
+            receivedHandle = job;
             received = std::move(result);
             done = true;
             cv.notify_one();
         });
-    CHECK(id != kInvalidJobId);
+    CHECK(handle.valid());
 
-    std::unique_lock lock(mutex);
-    CHECK(cv.wait_for(lock, std::chrono::seconds(30), [&]() { return done; }));
+    {
+        std::unique_lock lock(mutex);
+        CHECK(cv.wait_for(lock, std::chrono::seconds(30), [&]() { return done; }));
+    }
     CHECK(received.ok);
     CHECK(received.svg.find("<svg") == 0);
+    CHECK(receivedHandle == handle);
+    CHECK(!renderer->cancel(handle)); // delivered handles are stale
     renderer->shutdown();
 }
 
 void testTimeout()
 {
-    const std::string directory = makeHangBundleDirectory();
-    RendererOptions options = baseOptions(1, 300);
-    options.workerBundleDirectory = directory;
-    options.readyTimeout = std::chrono::milliseconds(2000);
-
+    const std::string directory = makeWorkerDirectory("hang", "worker_hang_mathjax.mjs");
     std::string error;
-    auto renderer = Renderer::create(options, &error);
+    auto renderer = makeProcessRendererWithScripts(directory, RuntimeOptions{1, 64, 300, 0}, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
@@ -232,26 +152,23 @@ void testTimeout()
                              std::chrono::steady_clock::now() - start)
                              .count();
     CHECK(!result.ok);
-    CHECK_EQ(static_cast<int>(result.error.code), static_cast<int>(ErrorCode::timeout));
+    CHECK_EQ(static_cast<int>(result.error.code), static_cast<int>(RenderErrorCode::timeout));
     CHECK(elapsed < 5000);
 
-    // The lane restarts the worker after a timeout, so the next job times out
-    // again instead of reusing a wedged process.
+    // The worker is restarted after a timeout, so the next job times out again
+    // instead of waiting on a wedged process.
     const auto second = renderer->renderSync(mathRequest("x"));
     CHECK(!second.ok);
-    CHECK_EQ(static_cast<int>(second.error.code), static_cast<int>(ErrorCode::timeout));
+    CHECK_EQ(static_cast<int>(second.error.code), static_cast<int>(RenderErrorCode::timeout));
     CHECK(renderer->stats().workerRestarts >= 1u);
     renderer->shutdown();
 }
 
 void testCrash()
 {
-    const std::string directory = makeCrashBundleDirectory();
-    RendererOptions options = baseOptions();
-    options.workerBundleDirectory = directory;
-
+    const std::string directory = makeWorkerDirectory("crash", "worker_crash_mathjax.mjs");
     std::string error;
-    auto renderer = Renderer::create(options, &error);
+    auto renderer = makeProcessRendererWithScripts(directory, RuntimeOptions{}, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
@@ -259,19 +176,17 @@ void testCrash()
 
     const auto result = renderer->renderSync(mathRequest("x"));
     CHECK(!result.ok);
-    CHECK_EQ(static_cast<int>(result.error.code), static_cast<int>(ErrorCode::worker_crashed));
+    CHECK_EQ(static_cast<int>(result.error.code),
+             static_cast<int>(RenderErrorCode::runtime_crashed));
     CHECK(result.error.message.find("exited") != std::string::npos);
     renderer->shutdown();
 }
 
 void testProtocolMismatch()
 {
-    const std::string directory = makeBadReadyBundleDirectory();
-    RendererOptions options = baseOptions();
-    options.workerBundleDirectory = directory;
-
+    const std::string directory = makeWorkerDirectory("badready", "worker_bad_ready.mjs");
     std::string error;
-    auto renderer = Renderer::create(options, &error);
+    auto renderer = makeProcessRendererWithScripts(directory, RuntimeOptions{}, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
@@ -279,34 +194,36 @@ void testProtocolMismatch()
 
     const auto result = renderer->renderSync(mathRequest("x"));
     CHECK(!result.ok);
-    CHECK_EQ(static_cast<int>(result.error.code), static_cast<int>(ErrorCode::protocol_error));
+    CHECK_EQ(static_cast<int>(result.error.code),
+             static_cast<int>(RenderErrorCode::protocol_error));
     renderer->shutdown();
 }
 
 void testMissingConfiguration()
 {
     std::string error;
-    RendererOptions options;
-    options.runtime = RuntimeKind::process;
-    auto renderer = Renderer::create(options, &error);
+    RendererConfig config;
+    auto renderer = createRenderer(std::move(config), &error);
     CHECK(renderer == nullptr);
     CHECK(!error.empty());
 
-    options.qjsPath = "/bin/true";
-    options.workerBundleDirectory = "/nonexistent-bundles";
-    renderer = Renderer::create(options, &error);
-    CHECK(renderer == nullptr);
-    CHECK(error.find("worker bundle not found") != std::string::npos);
+    ProcessRuntimeConfig bad;
+    bad.kind = Kind::math;
+    bad.qjsPath = "/bin/true";
+    bad.workerScriptPath = "/nonexistent-worker.mjs";
+    CHECK(createProcessRuntime(bad, &error) == nullptr);
+    CHECK(error.find("not readable") != std::string::npos);
 }
 
 } // namespace
 
 int main()
 {
-    if (!kHasQjs) {
-        return skipTest("test_process_runtime", "qjs executable target is not built");
+    if (!kEnabled) {
+        return skipTest("test_process_runtime",
+                        "process runtime component or qjs executable is not built");
     }
-    if (!bundlesAvailable()) {
+    if (!workerBundlesAvailable()) {
         return skipTest("test_process_runtime", "renderer bundles are not built");
     }
 
@@ -320,3 +237,11 @@ int main()
     testMissingConfiguration();
     return testResult("test_process_runtime");
 }
+#else
+
+int main()
+{
+    return skipTest("test_process_runtime", "process runtime component or qjs is not built");
+}
+
+#endif

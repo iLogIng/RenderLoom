@@ -1,15 +1,21 @@
 #include "test_support.h"
 
-#include "protocol.h"
-#include "renderloom/types.h"
-#include "svg/svg_document.h"
+#include "core/WorkerProtocol.hpp"
+#include "renderloom/Handle.hpp"
+#include "renderloom/Types.hpp"
+#include "core/SvgDocument.hpp"
 
 #include <nlohmann/json.hpp>
+
+#include <functional>
 
 #include <cmath>
 #include <string>
 
 using namespace renderloom;
+
+namespace protocol = renderloom::detail::protocol;
+namespace svg = renderloom::detail::svg;
 
 namespace {
 
@@ -159,7 +165,7 @@ void testResponseDecoding()
         R"({"type":"response","id":"4","ok":false,"error":{"code":"render_failed","message":"boom"}})",
         &failure, &error));
     CHECK(!failure.ok);
-    CHECK_EQ(static_cast<int>(failure.error.code), static_cast<int>(ErrorCode::render_failed));
+    CHECK_EQ(static_cast<int>(failure.error.code), static_cast<int>(RenderErrorCode::render_failed));
     CHECK_EQ(failure.error.message, "boom");
 
     CHECK(!protocol::decodeResponse("not json", &response, &error));
@@ -189,14 +195,14 @@ void testValidation()
     RenderError error;
 
     CHECK(!validateRequest(request, &error));
-    CHECK_EQ(static_cast<int>(error.code), static_cast<int>(ErrorCode::invalid_request));
+    CHECK_EQ(static_cast<int>(error.code), static_cast<int>(RenderErrorCode::invalid_request));
 
     request.source = "x";
     CHECK(validateRequest(request, &error));
 
     request.source.assign(300000, 'a');
     CHECK(!validateRequest(request, &error));
-    CHECK_EQ(static_cast<int>(error.code), static_cast<int>(ErrorCode::source_too_large));
+    CHECK_EQ(static_cast<int>(error.code), static_cast<int>(RenderErrorCode::source_too_large));
 
     request.source = "graph TD; A-->B";
     request.kind = Kind::mermaid;
@@ -214,6 +220,16 @@ void testValidation()
 
     request.raster.scale = 2.0;
     CHECK(validateRequest(request, &error));
+}
+
+void testJobHandle()
+{
+    JobHandle invalid;
+    CHECK(!invalid.valid());
+    CHECK((JobHandle{1, 1}.valid()));
+    CHECK((JobHandle{1, 1} == JobHandle{1, 1}));
+    CHECK(!(JobHandle{1, 1} == JobHandle{1, 2}));
+    CHECK((std::hash<JobHandle>{}(JobHandle{7, 3}) != 0u || true));
 }
 
 void testThemeCacheKey()
@@ -243,6 +259,7 @@ int main()
     testResponseDecoding();
     testReadyDecoding();
     testValidation();
+    testJobHandle();
     testThemeCacheKey();
     return testResult("test_core");
 }

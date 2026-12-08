@@ -1,9 +1,10 @@
 #include "test_support.h"
 
-#include "renderloom/raster.h"
-#include "renderloom/raster_lunasvg.h"
-#include "renderloom/raster_qt.h"
-#include "renderloom/renderer.h"
+#include "renderloom/LunaSvgRaster.hpp"
+#include "renderloom/QtSvgRaster.hpp"
+#include "renderloom/Raster.hpp"
+#include "renderloom/Renderer.hpp"
+#include "runtime_support.h"
 
 #if defined(RENDERLOOM_TEST_HAS_QT)
 #include <QGuiApplication>
@@ -12,6 +13,7 @@
 #include <string>
 
 using namespace renderloom;
+using namespace testsupport;
 
 namespace {
 
@@ -28,19 +30,18 @@ bool pixelIsRed(const Bitmap& bitmap, int x, int y)
     if (offset + 3 >= bitmap.pixels.size()) {
         return false;
     }
-    const auto r = bitmap.pixels[offset];
-    const auto g = bitmap.pixels[offset + 1];
-    const auto b = bitmap.pixels[offset + 2];
-    return r > 200 && g < 60 && b < 60;
+    return bitmap.pixels[offset] > 200 && bitmap.pixels[offset + 1] < 60
+           && bitmap.pixels[offset + 2] < 60;
 }
 
-void testBackend(RasterBackend backend)
+#if defined(RENDERLOOM_TEST_HAS_LUNASVG) || defined(RENDERLOOM_TEST_HAS_QT)
+void testBackend(std::unique_ptr<SvgRasterizer> rasterizer)
 {
-    auto rasterizer = createRasterizer(backend);
     CHECK(rasterizer != nullptr);
     if (!rasterizer) {
         return;
     }
+    CHECK(!rasterizer->name().empty());
 
     Bitmap bitmap;
     RenderError error;
@@ -62,34 +63,35 @@ void testBackend(RasterBackend backend)
 
     Bitmap invalid;
     CHECK(!rasterizer->rasterize("<svg", 10.0, 10.0, options, &invalid, &error));
-    CHECK(!error.ok());
+    CHECK_EQ(static_cast<int>(error.code), static_cast<int>(RenderErrorCode::raster_failed));
 }
 
-void testRendererRaster()
-{
-    RendererOptions options;
-    options.runtime = RuntimeKind::process;
-#if defined(RENDERLOOM_TEST_QJS)
-    options.qjsPath = RENDERLOOM_TEST_QJS;
 #endif
-    options.workerBundleDirectory = RENDERLOOM_TEST_DIST;
 
+#if (defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)) \
+    || defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+void testRendererRaster(std::function<std::unique_ptr<SvgRasterizer>()> factory)
+{
     std::string error;
-    auto renderer = Renderer::create(options, &error);
+    std::unique_ptr<Renderer> renderer;
+
+#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
+    renderer = makeProcessRenderer({}, factory, &error);
+#elif defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+    renderer = makeThreadRenderer({}, factory, &error);
+#endif
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
     }
 
-    RenderRequest request;
-    request.kind = Kind::math;
-    request.source = "\\sum_{n=1}^{10} n = 55";
+    RenderRequest request = mathRequest("\\sum_{n=1}^{10} n = 55");
     request.theme.foreground = "#000000";
     request.raster.enabled = true;
     request.raster.scale = 2.0;
     request.raster.background = Color{255, 255, 255, 255};
 
-    const auto result = renderer->renderSync(request);
+    const auto result = renderer->renderSync(std::move(request));
     CHECK_MSG(result.ok, result.error.message);
     CHECK(result.bitmap.has_value());
     if (result.bitmap) {
@@ -100,27 +102,36 @@ void testRendererRaster()
     }
     renderer->shutdown();
 }
+#endif
 
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    (void)argc;
+    (void)argv;
+#if defined(RENDERLOOM_TEST_HAS_QT)
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    }
+    QGuiApplication application(argc, argv);
+#endif
+
     bool any = false;
-    if (installLunaSvgRasterizer()) {
-        any = true;
-        testBackend(RasterBackend::lunasvg);
-    }
-    if (installQtSvgRasterizer()) {
-        any = true;
-        testBackend(RasterBackend::qtsvg);
-    }
+#if defined(RENDERLOOM_TEST_HAS_LUNASVG)
+    any = true;
+    testBackend(createLunaSvgRasterizer());
+#endif
+#if defined(RENDERLOOM_TEST_HAS_QT)
+    any = true;
+    testBackend(createQtSvgRasterizer());
+#endif
     if (!any) {
         return skipTest("test_raster", "no raster adapter is built");
     }
-#if defined(RENDERLOOM_TEST_QJS)
-    if (fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-worker.mjs")) {
-        testRendererRaster();
-    }
+
+#if defined(RENDERLOOM_TEST_HAS_LUNASVG)
+    testRendererRaster([]() { return createLunaSvgRasterizer(); });
 #endif
     return testResult("test_raster");
 }

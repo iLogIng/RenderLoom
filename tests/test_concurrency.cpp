@@ -1,53 +1,24 @@
 #include "test_support.h"
 
-#include "renderloom/renderer.h"
+#include "renderloom/ProcessRuntime.hpp"
+#include "renderloom/Renderer.hpp"
+#include "renderloom/ThreadRuntime.hpp"
+#include "runtime_support.h"
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
-#include <filesystem>
 #include <mutex>
 #include <string>
 #include <thread>
 
+#if (defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)) \
+    || defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+
 using namespace renderloom;
+using namespace testsupport;
 
-#if defined(RENDERLOOM_TEST_QJS)
 namespace {
-
-bool bundlesAvailable()
-{
-    return fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-worker.mjs")
-           && fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-worker.mjs");
-}
-
-RendererOptions optionsFor(RuntimeKind runtime, int workers)
-{
-    RendererOptions options;
-    options.runtime = runtime;
-    options.mathWorkers = workers;
-    options.mermaidWorkers = workers;
-    options.maxQueuePerKind = 128;
-    if (runtime == RuntimeKind::process) {
-#if defined(RENDERLOOM_TEST_QJS)
-        options.qjsPath = RENDERLOOM_TEST_QJS;
-#endif
-        options.workerBundleDirectory = RENDERLOOM_TEST_DIST;
-    } else {
-        options.mathEmbeddedBundle
-            = readFile(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-embed.mjs");
-        options.mermaidEmbeddedBundle
-            = readFile(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-embed.mjs");
-    }
-    return options;
-}
-
-RenderRequest mathRequest(std::string source)
-{
-    RenderRequest request;
-    request.kind = Kind::math;
-    request.source = std::move(source);
-    return request;
-}
 
 struct Collector {
     std::mutex mutex;
@@ -63,7 +34,7 @@ struct Collector {
         ++finished;
         if (result.ok) {
             ++succeeded;
-        } else if (result.error.code == ErrorCode::cancelled) {
+        } else if (result.error.code == RenderErrorCode::cancelled) {
             ++cancelled;
         } else {
             ++failed;
@@ -78,55 +49,86 @@ struct Collector {
     }
 };
 
-void testParallelWorkers(RuntimeKind runtime)
+enum class Backend {
+    process,
+    thread,
+};
+
+std::unique_ptr<Renderer> makeRenderer(Backend backend,
+                                       const RuntimeOptions& options,
+                                       std::string* error)
+{
+    if (backend == Backend::thread) {
+#if defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+        return makeThreadRenderer(options, nullptr, error);
+#else
+        (void)options;
+        *error = "thread runtime is not built";
+        return nullptr;
+#endif
+    }
+#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
+    return makeProcessRenderer(options, nullptr, error);
+#else
+    (void)options;
+    *error = "process runtime is not built";
+    return nullptr;
+#endif
+}
+
+void testParallelWorkers(Backend backend)
 {
     std::string error;
-    auto renderer = Renderer::create(optionsFor(runtime, 2), &error);
+    RuntimeOptions options;
+    options.lanes = 2;
+    auto renderer = makeRenderer(backend, options, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
     }
 
-    // MathJax fixture with CJK text makes each render heavy enough that two
-    // lanes genuinely run in parallel.
-    const std::string source = readFile(std::string(RENDERLOOM_TEST_FIXTURES) + "/math/cjk.tex");
+    const std::string source = readFile(fixture("math/cjk.tex"));
     Collector collector;
     constexpr int kJobs = 8;
     for (int i = 0; i < kJobs; ++i) {
-        const JobId id = renderer->submit(mathRequest(source), [&collector, i](JobId, RenderResult r) {
-            (void)i;
-            collector.record(r);
-        });
-        CHECK(id != kInvalidJobId);
+        const JobHandle handle = renderer->submit(
+            mathRequest(source), [&collector](JobHandle, RenderResult result) {
+                collector.record(result);
+            });
+        CHECK(handle.valid());
     }
     CHECK_MSG(collector.wait(kJobs), "jobs did not finish");
     CHECK_EQ(collector.finished, kJobs);
     CHECK_EQ(collector.succeeded, kJobs);
+
+    // Lanes start lazily, so a fast queue may be drained by one worker.
     const auto stats = renderer->stats();
     CHECK(stats.workerStarts >= 1u);
     CHECK(stats.workerStarts <= 2u);
     renderer->shutdown();
 }
 
-void testCancelAll(RuntimeKind runtime)
+void testCancelAll(Backend backend)
 {
     std::string error;
-    auto renderer = Renderer::create(optionsFor(runtime, 1), &error);
+    RuntimeOptions options;
+    options.lanes = 1;
+    auto renderer = makeRenderer(backend, options, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
     }
 
-    const std::string source = readFile(std::string(RENDERLOOM_TEST_FIXTURES) + "/math/cjk.tex");
+    const std::string source = readFile(fixture("math/cjk.tex"));
     Collector collector;
     constexpr int kJobs = 12;
     int accepted = 0;
     for (int i = 0; i < kJobs; ++i) {
-        const JobId id = renderer->submit(mathRequest(source),
-                                          [&collector](JobId, RenderResult r) {
-                                              collector.record(r);
-                                          });
-        if (id != kInvalidJobId) {
+        const JobHandle handle = renderer->submit(
+            mathRequest(source), [&collector](JobHandle, RenderResult result) {
+                collector.record(result);
+            });
+        if (handle.valid()) {
             ++accepted;
         }
     }
@@ -139,22 +141,16 @@ void testCancelAll(RuntimeKind runtime)
     renderer->shutdown();
 }
 
+#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
 void testQueueBound()
 {
-    const std::string directory = "renderloom-test-concurrency-hang";
-    std::error_code errorCode;
-    std::filesystem::create_directories(directory, errorCode);
-    copyFile(std::string(RENDERLOOM_TEST_FIXTURES) + "/workers/worker_hang_mathjax.mjs",
-             directory + "/mathjax-worker.mjs");
-    copyFile(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-worker.mjs",
-             directory + "/mermaid-worker.mjs");
-
-    RendererOptions options = optionsFor(RuntimeKind::process, 1);
-    options.workerBundleDirectory = directory;
-    options.maxQueuePerKind = 2;
+    const std::string directory = makeWorkerDirectory("concurrency-hang", "worker_hang_mathjax.mjs");
+    RuntimeOptions options;
+    options.lanes = 1;
+    options.maxQueue = 2;
 
     std::string error;
-    auto renderer = Renderer::create(options, &error);
+    auto renderer = makeProcessRendererWithScripts(directory, options, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
@@ -163,11 +159,12 @@ void testQueueBound()
     int accepted = 0;
     int rejected = 0;
     for (int i = 0; i < 6; ++i) {
-        const JobId id = renderer->submit(mathRequest("x"), [](JobId, RenderResult) {});
-        if (id == kInvalidJobId) {
-            ++rejected;
-        } else {
+        const JobHandle handle
+            = renderer->submit(mathRequest("x"), [](JobHandle, RenderResult) {});
+        if (handle.valid()) {
             ++accepted;
+        } else {
+            ++rejected;
         }
     }
     CHECK_EQ(accepted + rejected, 6);
@@ -178,24 +175,17 @@ void testQueueBound()
 
 void testShutdownWithRunningJob()
 {
-    const std::string directory = "renderloom-test-concurrency-hang";
-    std::error_code errorCode;
-    std::filesystem::create_directories(directory, errorCode);
-    copyFile(std::string(RENDERLOOM_TEST_FIXTURES) + "/workers/worker_hang_mathjax.mjs",
-             directory + "/mathjax-worker.mjs");
-    copyFile(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-worker.mjs",
-             directory + "/mermaid-worker.mjs");
-
-    RendererOptions options = optionsFor(RuntimeKind::process, 1);
-    options.workerBundleDirectory = directory;
+    const std::string directory = makeWorkerDirectory("shutdown-hang", "worker_hang_mathjax.mjs");
+    RuntimeOptions options;
+    options.lanes = 1;
 
     std::string error;
-    auto renderer = Renderer::create(options, &error);
+    auto renderer = makeProcessRendererWithScripts(directory, options, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
     }
-    (void)renderer->submit(mathRequest("x"), [](JobId, RenderResult) {});
+    CHECK(renderer->submit(mathRequest("x"), [](JobHandle, RenderResult) {}).valid());
     std::this_thread::sleep_for(std::chrono::milliseconds(150));
 
     const auto start = std::chrono::steady_clock::now();
@@ -206,26 +196,60 @@ void testShutdownWithRunningJob()
     CHECK_MSG(elapsed < 5000, "shutdown took " + std::to_string(elapsed) + "ms");
 }
 
+void testMismatchedRuntimeKinds()
+{
+    std::string error;
+    auto mathServingMermaid = processRuntime(Kind::mermaid, {}, &error);
+    auto mermaidServingMath = processRuntime(Kind::math, {}, &error);
+    CHECK(mathServingMermaid != nullptr);
+    CHECK(mermaidServingMath != nullptr);
+    if (!mathServingMermaid || !mermaidServingMath) {
+        return;
+    }
+
+    RendererConfig config;
+    config.mathRuntime = std::move(mathServingMermaid);
+    config.mermaidRuntime = std::move(mermaidServingMath);
+    auto renderer = createRenderer(std::move(config), &error);
+    CHECK(renderer == nullptr);
+    CHECK(error.find("wrong renderer kind") != std::string::npos);
+}
+
+#endif // process runtime helpers
+
 } // namespace
-#endif
 
 int main()
 {
-#if !defined(RENDERLOOM_TEST_QJS)
-    return skipTest("test_concurrency", "qjs executable target is not built");
-#else
-    if (!bundlesAvailable()) {
-        return skipTest("test_concurrency", "renderer bundles are not built");
+#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
+    {
+        if (!workerBundlesAvailable()) {
+            return skipTest("test_concurrency", "renderer bundles are not built");
+        }
+        testParallelWorkers(Backend::process);
+        testCancelAll(Backend::process);
+        testQueueBound();
+        testShutdownWithRunningJob();
+        testMismatchedRuntimeKinds();
     }
-
-    testParallelWorkers(RuntimeKind::process);
-    if (isThreadRuntimeAvailable()) {
-        testParallelWorkers(RuntimeKind::thread);
-        testCancelAll(RuntimeKind::thread);
-    }
-    testCancelAll(RuntimeKind::process);
-    testQueueBound();
-    testShutdownWithRunningJob();
-    return testResult("test_concurrency");
 #endif
+#if defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+    {
+        if (!embeddedBundlesAvailable()) {
+            return skipTest("test_concurrency", "embedded bundles are not built");
+        }
+        testParallelWorkers(Backend::thread);
+        testCancelAll(Backend::thread);
+    }
+#endif
+    return testResult("test_concurrency");
 }
+
+#else
+
+int main()
+{
+    return skipTest("test_concurrency", "no runtime component is built");
+}
+
+#endif

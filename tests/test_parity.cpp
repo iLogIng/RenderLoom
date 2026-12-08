@@ -1,46 +1,27 @@
 #include "test_support.h"
 
-#include "renderloom/renderer.h"
-#include "renderloom/version.h"
+#include "renderloom/Renderer.hpp"
+#include "runtime_support.h"
 
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <string>
 #include <vector>
 
+#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME) \
+    && defined(RENDERLOOM_TEST_QJS)
+
 using namespace renderloom;
+using namespace testsupport;
 
 namespace {
 
-bool bundlesAvailable()
-{
-    return fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-worker.mjs")
-           && fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-worker.mjs")
-           && fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-embed.mjs")
-           && fileExists(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-embed.mjs");
-}
-
-RendererOptions processOptions()
-{
-    RendererOptions options;
-    options.runtime = RuntimeKind::process;
-#if defined(RENDERLOOM_TEST_QJS)
-    options.qjsPath = RENDERLOOM_TEST_QJS;
+#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME) \
+    && defined(RENDERLOOM_TEST_QJS)
+constexpr bool kEnabled = true;
+#else
+constexpr bool kEnabled = false;
 #endif
-    options.workerBundleDirectory = RENDERLOOM_TEST_DIST;
-    return options;
-}
-
-RendererOptions threadOptions()
-{
-    RendererOptions options;
-    options.runtime = RuntimeKind::thread;
-    options.mathEmbeddedBundle = readFile(std::string(RENDERLOOM_TEST_DIST) + "/mathjax-embed.mjs");
-    options.mermaidEmbeddedBundle
-        = readFile(std::string(RENDERLOOM_TEST_DIST) + "/mermaid-embed.mjs");
-    return options;
-}
 
 std::vector<std::string> fixturesIn(const std::string& directory)
 {
@@ -73,17 +54,17 @@ std::string firstDifference(const std::string& left, const std::string& right)
 
 int main()
 {
-    if (!bundlesAvailable()) {
-        return skipTest("test_parity", "renderer bundles are not built");
+    if (!kEnabled) {
+        return skipTest("test_parity", "both runtime components and qjs are required");
     }
-    if (!isThreadRuntimeAvailable()) {
-        return skipTest("test_parity", "no embedded QuickJS runtime in this build");
+    if (!workerBundlesAvailable() || !embeddedBundlesAvailable()) {
+        return skipTest("test_parity", "renderer bundles are not built");
     }
 
     std::string error;
-    auto process = Renderer::create(processOptions(), &error);
+    auto process = makeProcessRenderer({}, nullptr, &error);
     CHECK_MSG(process != nullptr, error);
-    auto thread = Renderer::create(threadOptions(), &error);
+    auto thread = makeThreadRenderer({}, nullptr, &error);
     CHECK_MSG(thread != nullptr, error);
     if (!process || !thread) {
         return testResult("test_parity");
@@ -92,7 +73,7 @@ int main()
     int compared = 0;
     for (const bool math : {true, false}) {
         const std::string directory
-            = std::string(RENDERLOOM_TEST_FIXTURES) + (math ? "/math" : "/mermaid");
+            = fixture(math ? "math" : "mermaid") ;
         for (const auto& path : fixturesIn(directory)) {
             RenderRequest request;
             request.kind = math ? Kind::math : Kind::mermaid;
@@ -125,3 +106,11 @@ int main()
     thread->shutdown();
     return testResult("test_parity");
 }
+#else
+
+int main()
+{
+    return skipTest("test_parity", "both runtime components and qjs are required");
+}
+
+#endif

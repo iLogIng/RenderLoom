@@ -4,17 +4,20 @@
 //   renderloom batch --input requests.jsonl
 //   renderloom bench --kind mermaid --count 200 --workers 2
 //
-// See --help for the full option list.
+// The tool assembles the runtimes and rasterizer explicitly; the library has no
+// global registry.
 
-#include "renderloom/raster.h"
-#include "renderloom/renderer.h"
-#include "renderloom/version.h"
+#include "renderloom/LunaSvgRaster.hpp"
+#include "renderloom/ProcessRuntime.hpp"
+#include "renderloom/QtSvgRaster.hpp"
+#include "renderloom/Renderer.hpp"
+#include "renderloom/ThreadRuntime.hpp"
+#include "renderloom/Version.hpp"
 
-#if defined(RENDERLOOM_CLI_HAS_LUNASVG)
-#include "renderloom/raster_lunasvg.h"
-#endif
 #if defined(RENDERLOOM_CLI_HAS_QT)
-#include "renderloom/raster_qt.h"
+#include <QByteArray>
+#include <QGuiApplication>
+#include <QString>
 #endif
 
 #include <nlohmann/json.hpp>
@@ -47,21 +50,17 @@
 #include <unistd.h>
 #endif
 
-#if defined(RENDERLOOM_CLI_HAS_QT)
-#include <QByteArray>
-#include <QGuiApplication>
-#include <QString>
-#endif
-
 namespace {
 
 using renderloom::Color;
+using renderloom::JobHandle;
 using renderloom::Kind;
-using renderloom::RasterBackend;
+using renderloom::RasterOptions;
 using renderloom::RenderRequest;
 using renderloom::RenderResult;
-using renderloom::RendererOptions;
-using renderloom::RuntimeKind;
+using renderloom::RuntimeCapabilities;
+using renderloom::RuntimeEnv;
+using renderloom::SvgRasterizer;
 using nlohmann::json;
 
 constexpr int kExitOk = 0;
@@ -71,7 +70,6 @@ constexpr int kExitUsage = 2;
 struct Options {
     std::string command;
 
-    // request
     Kind kind = Kind::math;
     std::string source;
     std::string sourceFile;
@@ -81,17 +79,16 @@ struct Options {
     std::map<std::string, std::string> themeVars;
     std::string foreground = "#000000";
 
-    // runtime
     std::string runtime = "process";
     std::string qjsPath;
     std::string bundleDir;
     int mathWorkers = 1;
     int mermaidWorkers = 1;
+    int maxQueue = 256;
     int timeoutMs = 0;
     std::size_t memoryMb = 192;
 
-    // raster
-    std::string raster; // empty: no bitmap
+    std::string raster;
     std::string pngPath;
     std::string pngDir;
     double scale = 1.0;
@@ -99,7 +96,6 @@ struct Options {
     int height = 0;
     std::string background = "00000000";
 
-    // batch / bench
     std::string input;
     std::string fixturesDir;
     int count = 0;
@@ -108,10 +104,57 @@ struct Options {
     bool verbose = false;
 };
 
+void usage()
+{
+    std::cout <<
+        R"(renderloom — concurrent MathJax/Mermaid SVG renderer
+
+Usage:
+  renderloom render [options]
+  renderloom batch  [options] --input FILE
+  renderloom bench  [options] --kind math|mermaid --count N
+
+Request:
+  --kind math|mermaid          request kind (default: math)
+  --source TEXT                source text (default: read stdin)
+  --file PATH                  read source from a file
+  --inline                     render display math as inline math
+
+Runtime:
+  --runtime process|thread     worker backend (default: process)
+  --qjs PATH                   qjs executable (default: $RENDERLOOM_QJS, build tree, PATH)
+  --bundle-dir DIR             renderer bundles (default: $RENDERLOOM_BUNDLE_DIR,
+                               ./js/dist, build tree)
+  --math-workers N             MathJax lanes (default: 1)
+  --mermaid-workers N          Mermaid lanes (default: 1)
+  --timeout MS                 per-request timeout
+  --memory-mb N                JS heap / address space limit (default: 192)
+
+Appearance:
+  --theme NAME                 mermaid theme (default, dark, forest, neutral, base)
+  --theme-var KEY=VALUE        mermaid theme variable (repeatable)
+  --foreground COLOR           colour substituted for currentColor
+
+Raster:
+  --raster BACKEND             lunasvg or qtsvg (default: none)
+  --png FILE                   write a PNG bitmap to FILE (render command)
+  --png-dir DIR                write PNG files per job (batch command)
+  --scale N                    raster scale (default: 1)
+  --width N --height N         explicit bitmap size
+  --background RRGGBBAA        bitmap background (default: 00000000)
+
+Batch and benchmark:
+  --input FILE                 JSONL requests: {"id","kind","source",...}
+  --fixtures DIR               fixture directory (default: tests/fixtures)
+  --count N                    number of benchmark renders
+  --workers N                  concurrent jobs (default: 1)
+  --json                       print JSON metadata instead of raw SVG
+  --verbose                    log worker diagnostics
+  --help                       this help
+)";
+}
 
 #if defined(RENDERLOOM_CLI_HAS_QT)
-
-namespace {
 
 bool directoryIsWritable(const std::string& path)
 {
@@ -147,9 +190,6 @@ void prepareHeadlessQtEnvironment()
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
 
-    // Keep one cache root per user so fontconfig and Qt font scans are reused
-    // across invocations; fall back to a process-unique directory if the shared
-    // one is not writable.
     std::error_code error;
     auto privateRoot = std::filesystem::temp_directory_path()
                        / ("renderloom-qt-" + std::to_string(static_cast<long long>(::getuid())));
@@ -160,8 +200,7 @@ void prepareHeadlessQtEnvironment()
                          + std::to_string(static_cast<long long>(::getpid())));
         std::filesystem::create_directories(privateRoot, error);
     }
-    std::filesystem::permissions(privateRoot,
-                                 std::filesystem::perms::owner_all,
+    std::filesystem::permissions(privateRoot, std::filesystem::perms::owner_all,
                                  std::filesystem::perm_options::replace, error);
 
     const char* configHome = std::getenv("XDG_CONFIG_HOME");
@@ -186,12 +225,7 @@ void prepareHeadlessQtEnvironment()
     }
 }
 
-} // namespace
-
 #endif
-
-
-namespace {
 
 std::filesystem::path executableDirectory()
 {
@@ -206,8 +240,7 @@ std::filesystem::path executableDirectory()
 bool executableExists(const std::filesystem::path& path)
 {
     std::error_code error;
-    return std::filesystem::exists(path, error)
-           && ::access(path.c_str(), X_OK) == 0;
+    return std::filesystem::exists(path, error) && ::access(path.c_str(), X_OK) == 0;
 }
 
 std::string findInPath(const std::string& name)
@@ -220,8 +253,8 @@ std::string findInPath(const std::string& name)
     std::size_t begin = 0;
     while (begin <= paths.size()) {
         const auto end = paths.find(':', begin);
-        const std::string entry = paths.substr(begin, end == std::string::npos ? std::string::npos
-                                                                              : end - begin);
+        const std::string entry
+            = paths.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
         if (!entry.empty()) {
             const auto candidate = std::filesystem::path(entry) / name;
             if (executableExists(candidate)) {
@@ -260,9 +293,8 @@ std::string defaultBundleDirectory()
         return value;
     }
     const auto directory = executableDirectory();
-    for (const auto& candidate : {std::filesystem::current_path() / "resource/renderer/dist",
-                                  directory / "../../resource/renderer/dist",
-                                  directory / "../../../resource/renderer/dist"}) {
+    for (const auto& candidate : {std::filesystem::current_path() / "js/dist",
+                                  directory / "../../js/dist", directory / "../../../js/dist"}) {
         std::error_code error;
         if (std::filesystem::is_directory(candidate, error)) {
             return std::filesystem::weakly_canonical(candidate).string();
@@ -270,60 +302,6 @@ std::string defaultBundleDirectory()
     }
     return {};
 }
-
-} // namespace
-
-void usage()
-{
-    std::cout <<
-        R"(renderloom — concurrent MathJax/Mermaid SVG renderer
-
-Usage:
-  renderloom render [options]
-  renderloom batch  [options] --input FILE
-  renderloom bench  [options] --kind math|mermaid --count N
-
-Request:
-  --kind math|mermaid          request kind (default: math)
-  --source TEXT                source text (default: read stdin)
-  --file PATH                  read source from a file
-  --inline                     render display math as inline math
-
-Runtime:
-  --runtime process|thread     worker backend (default: process)
-  --qjs PATH                   qjs executable (default: $RENDERLOOM_QJS, build tree, PATH)
-  --bundle-dir DIR             renderer bundles (default: $RENDERLOOM_BUNDLE_DIR,
-                               ./resource/renderer/dist, build tree)
-  --math-workers N             MathJax lanes (default: 1)
-  --mermaid-workers N          Mermaid lanes (default: 1)
-  --timeout MS                 per-request timeout
-  --memory-mb N                JS heap / address space limit (default: 192)
-
-Appearance:
-  --theme NAME                 mermaid theme (default, dark, forest, neutral, base)
-  --theme-var KEY=VALUE        mermaid theme variable (repeatable)
-  --foreground COLOR           colour substituted for currentColor
-
-Raster:
-  --raster BACKEND             lunasvg or qtsvg (default: none)
-  --png FILE                   write a PNG bitmap to FILE (render command)
-  --png-dir DIR                write PNG files per job (batch command)
-  --scale N                    raster scale (default: 1)
-  --width N --height N         explicit bitmap size
-  --background RRGGBBAA        bitmap background (default: 00000000)
-
-Batch and benchmark:
-  --input FILE                 JSONL requests: {"id","kind","source",...}
-  --fixtures DIR               fixture directory (default: tests/fixtures)
-  --count N                    number of benchmark renders
-  --workers N                  concurrent jobs (default: 1)
-  --json                       print JSON metadata instead of raw SVG
-  --verbose                    log worker diagnostics
-  --help                       this help
-)";
-}
-
-std::optional<Options> parseArguments(int argc, char** argv, int* exitCode);
 
 std::string readAll(std::istream& stream)
 {
@@ -397,11 +375,11 @@ json errorJson(const renderloom::RenderError& error)
                 {"retryable", error.retryable}};
 }
 
-json resultJson(const std::string& id, const RenderRequest& request, const RenderResult& result)
+json resultJson(const std::string& id, Kind kind, const RenderResult& result)
 {
     json output;
     output["id"] = id;
-    output["kind"] = std::string(renderloom::toString(request.kind));
+    output["kind"] = std::string(renderloom::toString(kind));
     output["ok"] = result.ok;
     if (result.ok) {
         output["rendererVersion"] = result.rendererVersion;
@@ -411,8 +389,8 @@ json resultJson(const std::string& id, const RenderRequest& request, const Rende
                                   {"post", result.timing.postProcessMs},
                                   {"total", result.timing.totalMs}};
         if (result.bitmap) {
-            output["bitmap"]
-                = json{{"width", result.bitmap->width}, {"height", result.bitmap->height}};
+            output["bitmap"] = json{{"width", result.bitmap->width},
+                                    {"height", result.bitmap->height}};
         }
     } else {
         output["error"] = errorJson(result.error);
@@ -420,44 +398,122 @@ json resultJson(const std::string& id, const RenderRequest& request, const Rende
     return output;
 }
 
-RendererOptions buildRendererOptions(const Options& options, std::string* error,
-                                     RasterBackend backend)
+struct Assembly {
+    std::unique_ptr<RuntimeEnv> math;
+    std::unique_ptr<RuntimeEnv> mermaid;
+    std::function<std::unique_ptr<SvgRasterizer>()> rasterizerFactory;
+    std::string rasterName;
+    RuntimeCapabilities mathCapabilities;
+    RuntimeCapabilities mermaidCapabilities;
+};
+
+std::unique_ptr<RuntimeEnv> makeRuntime(Kind kind, const Options& options, std::string* error)
 {
-    RendererOptions rendererOptions;
-    rendererOptions.runtime
-        = options.runtime == "thread" ? RuntimeKind::thread : RuntimeKind::process;
-    rendererOptions.qjsPath = options.qjsPath;
-    rendererOptions.workerBundleDirectory = options.bundleDir;
-    rendererOptions.mathWorkers = options.mathWorkers;
-    rendererOptions.mermaidWorkers = options.mermaidWorkers;
-    rendererOptions.memoryLimitBytes = options.memoryMb * 1024 * 1024;
-    rendererOptions.rasterBackend = backend;
-    if (options.timeoutMs > 0) {
-        rendererOptions.mathTimeout = std::chrono::milliseconds(options.timeoutMs);
-        rendererOptions.mermaidTimeout = std::chrono::milliseconds(options.timeoutMs);
-    }
-    if (options.verbose) {
-        rendererOptions.log = [](std::string_view line) { std::cerr << "[worker] " << line; };
+    const int lanes = kind == Kind::math ? options.mathWorkers : options.mermaidWorkers;
+    const std::string bundleName = kind == Kind::math ? "mathjax" : "mermaid";
+
+    if (options.runtime == "thread") {
+#if defined(RENDERLOOM_CLI_HAS_THREAD_RUNTIME)
+        renderloom::ThreadRuntimeConfig config;
+        config.kind = kind;
+        config.lanes = lanes;
+        config.maxQueue = options.maxQueue;
+        config.requestTimeout = std::chrono::milliseconds(
+            options.timeoutMs > 0 ? options.timeoutMs : (kind == Kind::math ? 10000 : 15000));
+        config.memoryLimitBytes = options.memoryMb * 1024 * 1024;
+        const std::string path
+            = (std::filesystem::path(options.bundleDir) / (bundleName + "-embed.mjs")).string();
+        bool ok = false;
+        config.embeddedBundle = readFileText(path, &ok);
+        if (!ok || config.embeddedBundle.empty()) {
+            *error = "cannot read embedded bundle: " + path;
+            return nullptr;
+        }
+        return renderloom::createThreadRuntime(config, error);
+#else
+        *error = "this build has no thread runtime component";
+        return nullptr;
+#endif
     }
 
-    if (rendererOptions.runtime == RuntimeKind::thread) {
-        bool ok = false;
-        const std::string mathPath
-            = (std::filesystem::path(options.bundleDir) / "mathjax-embed.mjs").string();
-        const std::string mermaidPath
-            = (std::filesystem::path(options.bundleDir) / "mermaid-embed.mjs").string();
-        rendererOptions.mathEmbeddedBundle = readFileText(mathPath, &ok);
-        if (!ok) {
-            *error = "cannot read " + mathPath;
-            return rendererOptions;
-        }
-        rendererOptions.mermaidEmbeddedBundle = readFileText(mermaidPath, &ok);
-        if (!ok) {
-            *error = "cannot read " + mermaidPath;
-            return rendererOptions;
-        }
+    if (options.runtime != "process") {
+        *error = "unknown runtime: " + options.runtime;
+        return nullptr;
     }
-    return rendererOptions;
+#if defined(RENDERLOOM_CLI_HAS_PROCESS_RUNTIME)
+    renderloom::ProcessRuntimeConfig config;
+    config.kind = kind;
+    config.lanes = lanes;
+    config.maxQueue = options.maxQueue;
+    config.requestTimeout = std::chrono::milliseconds(
+        options.timeoutMs > 0 ? options.timeoutMs : (kind == Kind::math ? 10000 : 15000));
+    config.memoryLimitBytes = options.memoryMb * 1024 * 1024;
+    config.qjsPath = options.qjsPath;
+    config.workerScriptPath
+        = (std::filesystem::path(options.bundleDir) / (bundleName + "-worker.mjs")).string();
+    return renderloom::createProcessRuntime(config, error);
+#else
+    *error = "this build has no process runtime component";
+    return nullptr;
+#endif
+}
+
+bool assemble(const Options& options, Assembly* assembly, std::string* error)
+{
+    assembly->math = makeRuntime(Kind::math, options, error);
+    if (!assembly->math) {
+        return false;
+    }
+    assembly->mermaid = makeRuntime(Kind::mermaid, options, error);
+    if (!assembly->mermaid) {
+        return false;
+    }
+    assembly->mathCapabilities = assembly->math->capabilities();
+    assembly->mermaidCapabilities = assembly->mermaid->capabilities();
+
+    if (options.raster.empty()) {
+        return true;
+    }
+    if (options.raster == "lunasvg") {
+#if defined(RENDERLOOM_CLI_HAS_LUNASVG)
+        assembly->rasterizerFactory = []() { return renderloom::createLunaSvgRasterizer(); };
+        assembly->rasterName = "lunasvg";
+        return true;
+#else
+        *error = "LunaSVG adapter is not part of this build";
+        return false;
+#endif
+    }
+    if (options.raster == "qtsvg") {
+#if defined(RENDERLOOM_CLI_HAS_QT)
+        assembly->rasterizerFactory = []() { return renderloom::createQtSvgRasterizer(); };
+        assembly->rasterName = "qtsvg";
+        return true;
+#else
+        *error = "QtSvg adapter is not part of this build";
+        return false;
+#endif
+    }
+    *error = "unknown raster backend: " + options.raster;
+    return false;
+}
+
+std::unique_ptr<renderloom::Renderer> createConfiguredRenderer(const Options& options,
+                                                               Assembly* assembly,
+                                                               std::string* error)
+{
+    if (!assemble(options, assembly, error)) {
+        return nullptr;
+    }
+
+    renderloom::RendererConfig config;
+    config.mathRuntime = std::move(assembly->math);
+    config.mermaidRuntime = std::move(assembly->mermaid);
+    config.rasterizerFactory = assembly->rasterizerFactory;
+    if (options.verbose) {
+        config.log = [](std::string_view line) { std::cerr << "[worker] " << line; };
+    }
+    return renderloom::createRenderer(std::move(config), error);
 }
 
 RenderRequest buildRequest(const Options& options, std::string source, bool* ok)
@@ -509,27 +565,9 @@ int runRender(const Options& options)
         return kExitUsage;
     }
 
-    RasterBackend backend = RasterBackend::none;
-    if (options.raster == "lunasvg") {
-        backend = RasterBackend::lunasvg;
-    } else if (options.raster == "qtsvg") {
-        backend = RasterBackend::qtsvg;
-    } else if (!options.raster.empty()) {
-        std::cerr << "unknown raster backend: " << options.raster << "\n";
-        return kExitUsage;
-    }
-    if (!options.raster.empty() && renderloom::createRasterizer(backend) == nullptr) {
-        std::cerr << "raster backend is not available in this build: " << options.raster << "\n";
-        return kExitFailure;
-    }
-
     std::string error;
-    const auto rendererOptions = buildRendererOptions(options, &error, backend);
-    if (!error.empty()) {
-        std::cerr << error << "\n";
-        return kExitFailure;
-    }
-    auto renderer = renderloom::Renderer::create(rendererOptions, &error);
+    Assembly assembly;
+    auto renderer = createConfiguredRenderer(options, &assembly, &error);
     if (!renderer) {
         std::cerr << "cannot create renderer: " << error << "\n";
         return kExitFailure;
@@ -541,7 +579,7 @@ int runRender(const Options& options)
         std::cerr << "invalid --background value\n";
         return kExitUsage;
     }
-    const RenderResult result = renderer->renderSync(request);
+    const RenderResult result = renderer->renderSync(std::move(request));
     renderer->shutdown();
 
     if (!result.ok) {
@@ -554,12 +592,10 @@ int runRender(const Options& options)
             std::cerr << "cannot write PNG\n";
             return kExitFailure;
         }
-    } else if (!options.raster.empty()) {
-        // Raster requested without an output path: keep the SVG only.
     }
 
     if (options.json) {
-        json output = resultJson("job", request, result);
+        json output = resultJson("job", options.kind, result);
         if (!options.pngPath.empty()) {
             output["png"] = options.pngPath;
         } else {
@@ -568,30 +604,22 @@ int runRender(const Options& options)
         std::cout << output.dump() << "\n";
     } else if (!result.svg.empty() && options.pngPath.empty()) {
         std::cout << result.svg;
-        if (result.svg.empty() || result.svg.back() != '\n') {
+        if (result.svg.back() != '\n') {
             std::cout << '\n';
         }
     }
     return kExitOk;
 }
 
-int runBatch(const Options& options)
+bool readBatchEntries(const Options& options,
+                      std::vector<std::pair<std::string, RenderRequest>>* entries,
+                      std::string* error)
 {
-    if (options.input.empty()) {
-        std::cerr << "batch requires --input FILE\n";
-        return kExitUsage;
-    }
     std::ifstream stream(options.input);
     if (!stream) {
-        std::cerr << "cannot open " << options.input << "\n";
-        return kExitFailure;
+        *error = "cannot open " + options.input;
+        return false;
     }
-
-    struct Entry {
-        std::string id;
-        RenderRequest request;
-    };
-    std::vector<Entry> entries;
     std::string line;
     int lineNumber = 0;
     while (std::getline(stream, line)) {
@@ -601,63 +629,66 @@ int runBatch(const Options& options)
         }
         json message = json::parse(line, nullptr, false);
         if (message.is_discarded()) {
-            std::cerr << "invalid JSON on line " << lineNumber << "\n";
-            return kExitFailure;
+            *error = "invalid JSON on line " + std::to_string(lineNumber);
+            return false;
         }
-        Entry entry;
-        entry.id = message.value("id", "line-" + std::to_string(lineNumber));
+        RenderRequest request;
+        const std::string id = message.value("id", "line-" + std::to_string(lineNumber));
         const std::string kind = message.value("kind", "math");
-        if (!parseKind(kind, &entry.request.kind)) {
-            std::cerr << "unknown kind on line " << lineNumber << "\n";
-            return kExitFailure;
+        if (!parseKind(kind, &request.kind)) {
+            *error = "unknown kind on line " + std::to_string(lineNumber);
+            return false;
         }
-        entry.request.source = message.value("source", "");
-        entry.request.display = message.value("display", true);
-        entry.request.theme.foreground
-            = message.value("foreground", std::string("#000000"));
+        request.source = message.value("source", "");
+        request.display = message.value("display", true);
+        request.theme.foreground = message.value("foreground", std::string("#000000"));
         if (message.contains("theme")) {
-            entry.request.mermaidTheme.name = message.value("theme", std::string("default"));
+            request.mermaidTheme.name = message.value("theme", std::string("default"));
         }
         if (message.contains("themeVariables") && message["themeVariables"].is_object()) {
             for (const auto& [key, value] : message["themeVariables"].items()) {
                 if (value.is_string()) {
-                    entry.request.mermaidTheme.variables[key] = value.get<std::string>();
+                    request.mermaidTheme.variables[key] = value.get<std::string>();
                 }
             }
         }
         if (options.timeoutMs > 0) {
-            entry.request.limits.timeout = std::chrono::milliseconds(options.timeoutMs);
+            request.limits.timeout = std::chrono::milliseconds(options.timeoutMs);
         }
         if (!options.raster.empty()) {
             bool colorOk = false;
-            entry.request.raster.enabled = true;
-            entry.request.raster.scale = options.scale;
-            entry.request.raster.background = parseColor(options.background, &colorOk);
+            request.raster.enabled = true;
+            request.raster.scale = options.scale;
+            request.raster.background = parseColor(options.background, &colorOk);
             if (!colorOk) {
-                std::cerr << "invalid --background value\n";
-                return kExitUsage;
+                *error = "invalid --background value";
+                return false;
             }
         }
-        entries.push_back(std::move(entry));
+        entries->emplace_back(id, std::move(request));
     }
+    return true;
+}
 
-    RasterBackend backend = RasterBackend::none;
-    if (options.raster == "lunasvg") {
-        backend = RasterBackend::lunasvg;
-    } else if (options.raster == "qtsvg") {
-        backend = RasterBackend::qtsvg;
-    } else if (!options.raster.empty()) {
-        std::cerr << "unknown raster backend: " << options.raster << "\n";
+int runBatch(const Options& options)
+{
+    if (options.input.empty()) {
+        std::cerr << "batch requires --input FILE\n";
         return kExitUsage;
     }
 
+    std::vector<std::pair<std::string, RenderRequest>> entries;
     std::string error;
-    const auto rendererOptions = buildRendererOptions(options, &error, backend);
-    if (!error.empty()) {
+    if (!readBatchEntries(options, &entries, &error)) {
         std::cerr << error << "\n";
         return kExitFailure;
     }
-    auto renderer = renderloom::Renderer::create(rendererOptions, &error);
+
+    Options batchOptions = options;
+    batchOptions.maxQueue = std::max(1024, static_cast<int>(entries.size()) + 1);
+
+    Assembly assembly;
+    auto renderer = createConfiguredRenderer(batchOptions, &assembly, &error);
     if (!renderer) {
         std::cerr << "cannot create renderer: " << error << "\n";
         return kExitFailure;
@@ -670,56 +701,39 @@ int runBatch(const Options& options)
     std::condition_variable doneCv;
     const auto expected = static_cast<int>(entries.size());
 
-    for (auto& entry : entries) {
-        RenderRequest request = entry.request;
-        const std::string id = entry.id;
+    for (auto& [id, request] : entries) {
+        const Kind kind = request.kind;
         const std::string pngPath
             = options.pngDir.empty() ? std::string()
                                      : (std::filesystem::path(options.pngDir) / (id + ".png")).string();
         const bool wantPng = !pngPath.empty();
-        const Kind kind = entry.request.kind;
-        renderer->submit(std::move(request),
-                         [&, id, kind, pngPath, wantPng](renderloom::JobId, RenderResult result) {
-                             json output;
-                             {
-                                 std::lock_guard lock(outputMutex);
-                                 output["id"] = id;
-                                 output["kind"] = std::string(renderloom::toString(kind));
-                                 output["ok"] = result.ok;
-                                 if (result.ok) {
-                                     output["rendererVersion"] = result.rendererVersion;
-                                     output["svgBytes"] = result.svg.size();
-                                     output["timingMs"]
-                                         = json{{"queue", result.timing.queueMs},
-                                                {"render", result.timing.renderMs},
-                                                {"post", result.timing.postProcessMs},
-                                                {"total", result.timing.totalMs}};
-                                     if (result.bitmap) {
-                                         output["bitmap"] = json{{"width", result.bitmap->width},
-                                                                 {"height", result.bitmap->height}};
-                                     }
-                                 } else {
-                                     output["error"] = errorJson(result.error);
-                                 }
-                                 if (result.ok && wantPng && result.bitmap) {
-                                     output["png"] = pngPath;
-                                     if (!writePng(*result.bitmap, pngPath)) {
-                                         output["ok"] = false;
-                                         output["error"] = errorJson(renderloom::RenderError{
-                                             renderloom::ErrorCode::internal,
-                                             "cannot write PNG", false});
-                                     }
-                                 }
-                                 std::cout << output.dump() << "\n";
-                                 std::cout.flush();
-                             }
-                             if (!result.ok) {
-                                 failures.fetch_add(1);
-                             }
-                             if (completed.fetch_add(1) + 1 == expected) {
-                                 doneCv.notify_one();
-                             }
-                         });
+        const JobHandle handle = renderer->submit(
+            std::move(request),
+            [&, id, kind, pngPath, wantPng](JobHandle, RenderResult result) {
+                std::lock_guard lock(outputMutex);
+                json output = resultJson(id, kind, result);
+                if (result.ok && wantPng && result.bitmap) {
+                    output["png"] = pngPath;
+                    if (!writePng(*result.bitmap, pngPath)) {
+                        output["ok"] = false;
+                        output["error"] = errorJson(renderloom::RenderError{
+                            renderloom::RenderErrorCode::internal, "cannot write PNG", false});
+                    }
+                }
+                std::cout << output.dump() << "\n";
+                std::cout.flush();
+                if (!result.ok) {
+                    failures.fetch_add(1);
+                }
+                if (completed.fetch_add(1) + 1 == expected) {
+                    doneCv.notify_one();
+                }
+            });
+        if (!handle.valid()) {
+            std::cerr << "renderer rejected a batch job\n";
+            renderer->shutdown();
+            return kExitFailure;
+        }
     }
 
     {
@@ -772,23 +786,14 @@ int runBench(const Options& options)
     }
     const int count = options.count > 0 ? options.count : static_cast<int>(sources.size());
 
-    RasterBackend backend = RasterBackend::none;
-    if (options.raster == "lunasvg") {
-        backend = RasterBackend::lunasvg;
-    } else if (options.raster == "qtsvg") {
-        backend = RasterBackend::qtsvg;
-    }
+    Options benchOptions = options;
+    benchOptions.mathWorkers = options.workers;
+    benchOptions.mermaidWorkers = options.workers;
+    benchOptions.maxQueue = std::max(1024, count + 1);
 
     std::string error;
-    RendererOptions rendererOptions = buildRendererOptions(options, &error, backend);
-    if (!error.empty()) {
-        std::cerr << error << "\n";
-        return kExitFailure;
-    }
-    rendererOptions.mathWorkers = options.workers;
-    rendererOptions.mermaidWorkers = options.workers;
-    rendererOptions.maxQueuePerKind = std::max(1024, count + 1);
-    auto renderer = renderloom::Renderer::create(rendererOptions, &error);
+    Assembly assembly;
+    auto renderer = createConfiguredRenderer(benchOptions, &assembly, &error);
     if (!renderer) {
         std::cerr << "cannot create renderer: " << error << "\n";
         return kExitFailure;
@@ -823,8 +828,8 @@ int runBench(const Options& options)
             request.raster.background = parseColor(options.background, &colorOk);
         }
         const auto submittedAt = std::chrono::steady_clock::now();
-        const bool accepted = renderer->submit(
-            std::move(request), [&](renderloom::JobId, RenderResult result) {
+        const JobHandle handle = renderer->submit(
+            std::move(request), [&](JobHandle, RenderResult result) {
                 const double elapsed
                     = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()
                                                                 - submittedAt)
@@ -840,9 +845,8 @@ int runBench(const Options& options)
                     ++completed;
                 }
                 cv.notify_one();
-            })
-            != renderloom::kInvalidJobId;
-        if (!accepted) {
+            });
+        if (!handle.valid()) {
             std::cerr << "renderer rejected a benchmark job\n";
             renderer->shutdown();
             return kExitFailure;
@@ -887,7 +891,12 @@ int runBench(const Options& options)
           {"p99", percentile(renderTimes, 0.99)}}},
         {"workerStarts", stats.workerStarts},
         {"workerRestarts", stats.workerRestarts},
-        {"rasterBackend", std::string(renderloom::toString(rendererOptions.rasterBackend))},
+        {"raster", assembly.rasterName},
+        {"capabilities",
+         {{"isolation", std::string(renderloom::toString(assembly.mathCapabilities.isolation))},
+          {"hardCancel", assembly.mathCapabilities.hardCancel},
+          {"memoryLimit", assembly.mathCapabilities.memoryLimit},
+          {"maxConcurrentJobs", assembly.mathCapabilities.maxConcurrentJobs}}},
     };
     std::cout << output.dump(2) << "\n";
     return failures == 0 ? kExitOk : kExitFailure;
@@ -1009,16 +1018,6 @@ std::optional<Options> parseArguments(int argc, char** argv, int* exitCode)
     return options;
 }
 
-void installRasterizers()
-{
-#if defined(RENDERLOOM_CLI_HAS_LUNASVG)
-    renderloom::installLunaSvgRasterizer();
-#endif
-#if defined(RENDERLOOM_CLI_HAS_QT)
-    renderloom::installQtSvgRasterizer();
-#endif
-}
-
 } // namespace
 
 int main(int argc, char** argv)
@@ -1042,7 +1041,6 @@ int main(int argc, char** argv)
         qtApplication = std::make_unique<QGuiApplication>(argc, argv);
     }
 #endif
-    installRasterizers();
 
     try {
         if (options->command == "render") {

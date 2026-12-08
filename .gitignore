@@ -8,9 +8,9 @@ cmake-build-*/
 /third_party/*-src/
 
 # Renderer bundle build inputs/outputs
-resource/renderer/node_modules/
-resource/renderer/dist/
-resource/renderer/build/
+js/node_modules/
+js/dist/
+js/build/
 
 # Package cache kept inside the workspace so sandboxes stay writable
 /.cache/

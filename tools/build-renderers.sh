@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the MathJax/Mermaid renderer bundles into resource/renderer/dist.
+# Builds the MathJax/Mermaid renderer bundles into js/dist.
 #
 #   tools/build-renderers.sh
 #
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RENDERER_DIR="$ROOT/resource/renderer"
+RENDERER_DIR="$ROOT/js"
 
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
   echo "Node.js and npm are required to build the renderer bundles" >&2
