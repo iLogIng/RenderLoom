@@ -1,0 +1,8 @@
+sequenceDiagram
+  participant Host
+  participant Runtime
+  participant Renderer
+  Host->>Runtime: submit(request)
+  Runtime->>Renderer: render(source)
+  Renderer-->>Runtime: SVG
+  Runtime-->>Host: result

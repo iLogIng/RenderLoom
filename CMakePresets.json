@@ -1,0 +1,108 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "default",
+      "displayName": "Desktop development (thread + process, LunaSVG + QtSvg)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "RENDERLOOM_BUILD_TESTS": "ON",
+        "RENDERLOOM_BUILD_CLI": "ON",
+        "RENDERLOOM_ENABLE_THREAD_RUNTIME": "ON",
+        "RENDERLOOM_RASTER_LUNASVG": "ON",
+        "RENDERLOOM_RASTER_QT": "ON"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug build with tests",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "RENDERLOOM_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release build",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "RENDERLOOM_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "no-qt",
+      "displayName": "No Qt dependency (LunaSVG only)",
+      "inherits": "default",
+      "cacheVariables": {
+        "RENDERLOOM_RASTER_QT": "OFF"
+      }
+    },
+    {
+      "name": "svg-only",
+      "displayName": "Minimal build: SVG only, no embedded runtime, no raster",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "RENDERLOOM_ENABLE_THREAD_RUNTIME": "OFF",
+        "RENDERLOOM_RASTER_LUNASVG": "OFF",
+        "RENDERLOOM_RASTER_QT": "OFF",
+        "RENDERLOOM_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "default",
+      "configurePreset": "default"
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "no-qt",
+      "configurePreset": "no-qt"
+    },
+    {
+      "name": "svg-only",
+      "configurePreset": "svg-only"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "default",
+      "configurePreset": "default",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "svg-only",
+      "configurePreset": "svg-only",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

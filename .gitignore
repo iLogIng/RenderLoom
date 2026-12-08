@@ -1,0 +1,22 @@
+# Build output
+/build/
+/out/
+cmake-build-*/
+
+# Fetched third-party sources (see tools/fetch-deps.sh for pinned revisions)
+/third_party/quickjs-ng/
+/third_party/*-src/
+
+# Renderer bundle build inputs/outputs
+resource/renderer/node_modules/
+resource/renderer/dist/
+resource/renderer/build/
+
+# Package cache kept inside the workspace so sandboxes stay writable
+/.cache/
+
+# Local scratch
+*.log
+.ninja_deps
+.ninja_log
+compile_commands.json

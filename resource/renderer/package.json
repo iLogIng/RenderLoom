@@ -1,0 +1,17 @@
+{
+  "name": "renderloom-renderer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Build-time inputs for the RenderLoom MathJax/Mermaid renderer bundles",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "mathjax-full": "3.2.2",
+    "mermaid": "13.0.0-alpha.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}

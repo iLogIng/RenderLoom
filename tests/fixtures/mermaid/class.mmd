@@ -1,0 +1,11 @@
+classDiagram
+  class Renderer {
+    +submit(request) JobId
+    +cancel(id) bool
+    +shutdown() void
+  }
+  class Runtime {
+    <<interface>>
+    +render(request) RawRender
+  }
+  Renderer --> Runtime

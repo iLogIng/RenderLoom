@@ -1,0 +1,7 @@
+stateDiagram-v2
+  [*] --> Queued
+  Queued --> Running: lane free
+  Running --> Done: render ok
+  Running --> Failed: exception
+  Failed --> [*]
+  Done --> [*]
