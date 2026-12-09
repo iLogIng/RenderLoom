@@ -27,12 +27,10 @@ struct JobControl {
     std::atomic<bool> cancelRequested{false};
 };
 
-// Job payload stored in a generational slot map. The facade builds a
-// JobHandle from the slot identity fields; the slot map keeps the generation
-// that validates the handle.
+// Job payload stored in a generational slot map. Slot identity (index and
+// generation) is owned by SlotMap; the facade receives it through SlotRef so the
+// payload never keeps a second, potentially divergent copy.
 struct JobSlot {
-    std::uint32_t index = 0;
-    std::uint32_t generation = 0;
     Kind kind = Kind::math;
     RenderRequest request;
     std::function<void(JobHandle, RenderResult)> completion;
@@ -46,6 +44,7 @@ class JobTable
 {
 public:
     using Slot = JobSlot;
+    using SlotRef = SlotMap<Slot>::SlotRef;
 
     JobTable() = default;
     ~JobTable() = default;
@@ -53,8 +52,9 @@ public:
     JobTable(const JobTable&) = delete;
     JobTable& operator=(const JobTable&) = delete;
 
-    // Creates an accepted job slot and returns it with a valid handle identity.
-    std::shared_ptr<Slot> create(Kind kind, RenderRequest request);
+    // Creates an accepted job slot. The returned handle is the only identity;
+    // SlotRef::value is the fully initialized payload.
+    SlotRef create(Kind kind, RenderRequest request);
 
     // Returns nullptr when the handle is stale or the slot was released.
     std::shared_ptr<Slot> lookup(JobHandle handle) const;

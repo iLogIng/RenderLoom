@@ -4,19 +4,16 @@
 
 namespace renderloom::detail {
 
-std::shared_ptr<JobTable::Slot> JobTable::create(Kind kind, RenderRequest request)
+JobTable::SlotRef JobTable::create(Kind kind, RenderRequest request)
 {
-    const auto ref = slots_.createWith([kind, &request](JobHandle handle) {
+    return slots_.createWith([kind, &request](JobHandle) {
         auto slot = std::make_shared<Slot>();
-        slot->index = handle.index;
-        slot->generation = handle.generation;
         slot->kind = kind;
         slot->request = std::move(request);
         slot->control = std::make_shared<JobControl>();
         slot->submittedAt = std::chrono::steady_clock::now();
         return slot;
     });
-    return ref.value;
 }
 
 std::shared_ptr<JobTable::Slot> JobTable::lookup(JobHandle handle) const

@@ -18,14 +18,16 @@
 
 namespace renderloom::detail {
 
-// Dedicated workers that normalize the renderer SVG and optionally rasterize
-// it. Running this work on separate threads keeps rasterization parallel while
+// 后处理管线：svg归一化管线，并进行可选的光栅化输出
+// Dedicated workers that normalize the renderer SVG and optionally rasterize it.
+// Running this work on separate threads keeps rasterization parallel while
 // the runtime lanes start the next job. One rasterizer instance per worker.
 class PostPipeline
 {
 public:
     using Sink = std::function<void(JobHandle, RenderResult)>;
 
+    // 管线配置配置
     struct Config {
         int workers = 1;
         std::size_t maxOutputBytes = 16ull * 1024 * 1024;
@@ -48,11 +50,12 @@ public:
                 std::shared_ptr<JobControl> control,
                 std::chrono::steady_clock::time_point submittedAt);
 
-    // Flushes queued tasks as shutdown results and joins every worker. No sink
-    // call happens after this returns.
+    // Flushes queued tasks as shutdown results and joins every worker.
+    // No sink call happens after this returns.
     void shutdown();
 
 private:
+    // 任务对象
     struct Task {
         JobHandle handle;
         RenderRequest request;
@@ -61,6 +64,7 @@ private:
         std::chrono::steady_clock::time_point submittedAt;
     };
 
+    // 主工作函数
     void workerMain();
     RenderResult finalize(Task& task, bool shuttingDown, SvgRasterizer* rasterizer);
     void deliver(JobHandle handle, RenderResult result);

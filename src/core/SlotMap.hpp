@@ -80,33 +80,44 @@ public:
         }
 
         std::lock_guard lock(mutex_);
+        // 非法句柄
         if (handle.index >= entries_.size()) {
             return nullptr;
         }
         const Entry& entry = entries_[handle.index];
+        // 句柄过时
         if (!entry.value || entry.generation != handle.generation) {
             return nullptr;
         }
         return entry.value;
     }
 
-    // Releases the value and bumps the slot generation. Idempotent for stale
-    // handles.
+    // Releases the value and bumps the slot generation.
+    // Idempotent for stale handles.
     bool release(JobHandle handle)
     {
-        std::lock_guard lock(mutex_);
-        if (!handle.valid() || handle.index >= entries_.size()) {
-            return false;
-        }
+        // Move the value out under the lock, then destroy it after unlocking so
+        // a large request body or callback is not released while the map is
+        // blocking other lookups.
+        std::shared_ptr<T> dropped;
+        {
+            std::lock_guard lock(mutex_);
+            if (!handle.valid() || handle.index >= entries_.size()) {
+                return false;
+            }
 
-        Entry& entry = entries_[handle.index];
-        if (!entry.value || entry.generation != handle.generation) {
-            return false;
-        }
+            Entry& entry = entries_[handle.index];
+            // 句柄过时
+            if (!entry.value || entry.generation != handle.generation) {
+                return false;
+            }
 
-        entry.value.reset();
-        entry.generation = nextGeneration(entry.generation);
-        freeIndices_.push_back(handle.index);
+            // 丢弃对象
+            dropped = std::move(entry.value);
+            entry.generation = nextGeneration(entry.generation);
+            freeIndices_.push_back(handle.index);
+        }
+        dropped.reset();
         return true;
     }
 
@@ -143,6 +154,7 @@ private:
         std::shared_ptr<T> value;
     };
 
+    // 句柄迭代
     static std::uint32_t nextGeneration(std::uint32_t current) noexcept
     {
         const std::uint32_t next = current + 1;

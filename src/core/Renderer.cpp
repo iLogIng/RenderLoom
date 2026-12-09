@@ -158,8 +158,13 @@ JobHandle RendererImpl::submit(RenderRequest request, RenderCompletion callback)
         return {};
     }
 
-    auto slot = table_.create(request.kind, std::move(request));
-    const JobHandle handle{slot->index, slot->generation};
+    const Kind kind = request.kind;
+    auto created = table_.create(kind, std::move(request));
+    if (!created.handle.valid() || !created.value) {
+        return {};
+    }
+    const JobHandle handle = created.handle;
+    auto slot = std::move(created.value);
     slot->completion = std::move(callback);
 
     RuntimeEnv* runtime = runtimeFor(slot->kind);
