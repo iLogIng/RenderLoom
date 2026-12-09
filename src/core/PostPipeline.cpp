@@ -1,5 +1,6 @@
 #include "core/PostPipeline.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "core/SvgDocument.hpp"
@@ -166,7 +167,11 @@ RenderResult PostPipeline::finalize(Task& task, bool shuttingDown, SvgRasterizer
                                    "renderer returned an empty SVG", false};
         return finish();
     }
-    if (task.raw.svg.size() > config_.maxOutputBytes) {
+    const std::size_t effectiveMaxOutput
+        = task.request.limits.maxOutputBytes > 0
+              ? std::min(config_.maxOutputBytes, task.request.limits.maxOutputBytes)
+              : config_.maxOutputBytes;
+    if (task.raw.svg.size() > effectiveMaxOutput) {
         result.error = RenderError{RenderErrorCode::result_too_large,
                                    "renderer output exceeds the size limit", false};
         return finish();

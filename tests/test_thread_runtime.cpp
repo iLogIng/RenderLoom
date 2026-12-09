@@ -76,6 +76,24 @@ void testCapabilities()
     runtime->shutdown();
 }
 
+void testPerRequestOutputLimit()
+{
+    std::string error;
+    auto renderer = makeThreadRenderer({}, nullptr, &error);
+    CHECK(renderer != nullptr);
+    if (!renderer) {
+        return;
+    }
+
+    RenderRequest request = mathRequest("x^2 + y^2");
+    request.limits.maxOutputBytes = 32;
+    const auto result = renderer->renderSync(std::move(request));
+    CHECK(!result.ok);
+    CHECK_EQ(static_cast<int>(result.error.code),
+             static_cast<int>(RenderErrorCode::result_too_large));
+    renderer->shutdown();
+}
+
 void testTimeoutAndRecovery()
 {
     std::string error;
@@ -224,6 +242,7 @@ int main()
     testMathRender();
     testMermaidRender();
     testCapabilities();
+    testPerRequestOutputLimit();
     testTimeoutAndRecovery();
     testMemoryLimit();
     testCancel();

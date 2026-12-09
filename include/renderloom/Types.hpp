@@ -53,9 +53,11 @@ struct Limits {
     std::chrono::milliseconds timeout{0};
     // Zero means "use the renderer default".
     std::size_t maxSourceBytes = 0;
-    // Zero means "use the renderer default".
+    // Zero means "use RendererConfig::maxOutputBytes". A non-zero value can only
+    // tighten that global limit.
     std::size_t maxOutputBytes = 0;
-    // Zero means "use the runtime option".
+    // Reserved. The effective limit is RuntimeConfig::memoryLimitBytes, fixed
+    // when the execution host starts; a non-zero request value is not applied.
     std::size_t memoryBytes = 0;
 };
 

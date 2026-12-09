@@ -100,6 +100,24 @@ void testInvalidRequests()
     renderer->shutdown();
 }
 
+void testPerRequestOutputLimit()
+{
+    std::string error;
+    auto renderer = makeProcessRenderer({}, nullptr, &error);
+    CHECK(renderer != nullptr);
+    if (!renderer) {
+        return;
+    }
+
+    RenderRequest request = mathRequest("x^2 + y^2");
+    request.limits.maxOutputBytes = 32;
+    const auto result = renderer->renderSync(std::move(request));
+    CHECK(!result.ok);
+    CHECK_EQ(static_cast<int>(result.error.code),
+             static_cast<int>(RenderErrorCode::result_too_large));
+    renderer->shutdown();
+}
+
 void testAsyncSubmit()
 {
     std::string error;
@@ -231,6 +249,7 @@ int main()
     testMermaidRender();
     testInvalidRequests();
     testAsyncSubmit();
+    testPerRequestOutputLimit();
     testTimeout();
     testCrash();
     testProtocolMismatch();
