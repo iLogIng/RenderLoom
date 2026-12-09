@@ -22,9 +22,10 @@
 2. `docs/PROTOCOL.md`：内部线协议 v1；
 3. `DESIGN.md`：架构理由、取舍、性能与安全边界；不得与 Interface 冲突；
 4. `docs/Implement/`：后端实现说明，非规范；
-5. `docs/STATUS.md`、`spikes/report.md`：当前状态、缺口与测量；
-6. `README.md`：使用入口；不定义契约；
-7. 本文件：协作与操作规则，不定义产品行为。
+5. `docs/FLOW.md`：运行顺序、状态机与失败路径；解释性，不定义字段；
+6. `docs/STATUS.md`、`spikes/report.md`：当前状态、缺口与测量；
+7. `README.md`：使用入口；不定义契约；
+8. 本文件：协作与操作规则，不定义产品行为。
 
 ### 接口变更流程
 

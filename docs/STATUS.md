@@ -67,6 +67,8 @@
 - 没有请求缓存或 single-flight；重复输入由宿主去重。
 - `submit` 队列满时只返回无效句柄，没有背压回调。
 - LunaSVG 文本依赖字体发现/注册；QtSvg 需要宿主 `QGuiApplication`。
+- 请求级 `memoryBytes` 未生效；内存上限在 `RuntimeConfig` 启动时固定。
+  `maxOutputBytes` 只能收紧 `RendererConfig` 的全局上限。
 - 回调抛异常会被吞掉并记录日志，没有错误回调。
 - 没有 bundle SHA-256 的运行时校验（由打包脚本/宿主负责）。
 - Mermaid 13 为 alpha，API 可能变化；bundle 体积约 2MB。

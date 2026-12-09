@@ -63,6 +63,17 @@ std::unique_ptr<Renderer> createRenderer(RendererConfig, std::string* errorMessa
 - `renderSync` 是非虚便利方法：内部 `submit` + 条件变量；禁止在回调内调用。
 - `stats` 计数器在回调投递后更新；`workerStarts`/`workerRestarts` 汇总两个 runtime。
 
+## Limits
+
+`RenderRequest::limits` 的当前语义：
+
+| 字段 | 语义 |
+|---|---|
+| `timeout` | 非零时覆盖执行宿主的默认请求超时 |
+| `maxSourceBytes` | 非零时作为本请求的源码上限 |
+| `maxOutputBytes` | 非零时收紧 `RendererConfig::maxOutputBytes`，不能放大 |
+| `memoryBytes` | 保留字段；实际上限由 `RuntimeConfig::memoryLimitBytes` 在执行宿主启动时确定 |
+
 ## 线程
 
 - `submit`/`cancel`/`cancelAll`/`stats` 线程安全；

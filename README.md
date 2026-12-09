@@ -62,6 +62,7 @@ tools/                    CLI、依赖获取、内存测量
 tests/                    CTest 用例与 fixtures
 docs/Interface/           接口契约
 docs/Implement/           后端实现说明
+docs/FLOW.md              运行顺序、状态机与失败路径
 spikes/report.md          spike 结论与测量
 ```
 
