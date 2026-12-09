@@ -75,6 +75,8 @@
 
 ## 5. 下一步
 
+优先级、里程碑与验收见 [`ROADMAP.md`](ROADMAP.md)；以下为摘要。
+
 1. 在具备 NDK 的环境执行 Android 证明（交叉编译 `libqjs.a`、JNI、资产 bundle、线程渲染）；
 2. 补 install/export 与 `find_package(RenderLoom)`；
 3. 评估 Windows 执行宿主（CreateProcess + 管道 + Job Object）；

@@ -63,6 +63,7 @@ tests/                    CTest 用例与 fixtures
 docs/Interface/           接口契约
 docs/Implement/           后端实现说明
 docs/FLOW.md              运行顺序、状态机与失败路径
+docs/ROADMAP.md           后续工程方向、里程碑与验收
 spikes/report.md          spike 结论与测量
 ```
 
