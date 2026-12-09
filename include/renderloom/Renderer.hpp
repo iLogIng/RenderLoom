@@ -9,6 +9,7 @@
 
 namespace renderloom {
 
+// 渲染器状态
 struct RendererStats {
     std::uint64_t submitted = 0;
     std::uint64_t completed = 0;

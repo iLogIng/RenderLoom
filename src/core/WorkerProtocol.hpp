@@ -26,6 +26,7 @@ inline constexpr std::size_t kMaxResponseBytes = 16u << 20;
 inline constexpr std::size_t kMaxIdBytes = 128;
 inline constexpr std::size_t kMaxErrorMessageBytes = 4096;
 
+// 准备信息
 struct ReadyInfo {
     int protocolVersion = 0;
     std::string worker;
@@ -34,6 +35,7 @@ struct ReadyInfo {
     std::vector<std::string> capabilities;
 };
 
+// 协议响应
 struct Response {
     std::string id;
     bool ok = false;

@@ -10,11 +10,13 @@ namespace {
 
 using Json = nlohmann::json;
 
+// 解析JOSN文本对象，返回Json对象
 bool parseObject(std::string_view line, Json* out)
 {
     if (line.empty() || line.size() > kMaxResponseBytes) {
         return false;
     }
+    // 解析
     auto parsed = Json::parse(line.begin(), line.end(), nullptr, false);
     if (parsed.is_discarded() || !parsed.is_object()) {
         return false;
@@ -23,6 +25,7 @@ bool parseObject(std::string_view line, Json* out)
     return true;
 }
 
+// 主题对象
 Json themeObject(const MermaidTheme& theme)
 {
     Json variables = Json::object();
@@ -34,6 +37,7 @@ Json themeObject(const MermaidTheme& theme)
 
 } // namespace
 
+// 编码请求 见协议docs/PROTOCOL.md
 std::string encodeRequest(unsigned long long id, const RenderRequest& request)
 {
     Json params = Json::object();
@@ -58,11 +62,13 @@ std::string encodeRequest(unsigned long long id, const RenderRequest& request)
     return envelope.dump();
 }
 
+// 编码shutdown请求
 std::string encodeShutdown()
 {
     return Json{{"type", "shutdown"}}.dump();
 }
 
+// 解析消息类型 见协议docs/PROTOCOL.md
 std::string messageType(std::string_view line)
 {
     Json object;
@@ -76,6 +82,7 @@ std::string messageType(std::string_view line)
     return it->get<std::string>();
 }
 
+// 错误码转换
 RenderErrorCode errorCodeFromWorkerCode(std::string_view code)
 {
     if (code == "invalid_json" || code == "invalid_request" || code == "unsupported_op") {
@@ -96,8 +103,10 @@ RenderErrorCode errorCodeFromWorkerCode(std::string_view code)
     return RenderErrorCode::internal;
 }
 
+// 解码完成
 bool decodeReady(std::string_view line, ReadyInfo* info, std::string* error)
 {
+    // 接收JSON对象
     Json object;
     if (!parseObject(line, &object)) {
         *error = "ready message is not a JSON object";
@@ -116,6 +125,7 @@ bool decodeReady(std::string_view line, ReadyInfo* info, std::string* error)
         return false;
     }
 
+    // 按协议docs/PROTOCOL.md接收字段信息
     ReadyInfo parsed;
     parsed.protocolVersion = object["protocolVersion"].get<int>();
     parsed.worker = object["worker"].get<std::string>();
@@ -134,6 +144,7 @@ bool decodeReady(std::string_view line, ReadyInfo* info, std::string* error)
     return true;
 }
 
+// 解码协议响应 docx/PROTOCOL.md
 bool decodeResponse(std::string_view line, Response* response, std::string* error)
 {
     Json object;

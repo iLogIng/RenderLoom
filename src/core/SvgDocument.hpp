@@ -15,8 +15,8 @@ struct Size {
 struct Options {
     // Replaces `currentColor` inside attribute values. Empty disables it.
     std::string foreground = "#000000";
-    // Removes scripts, event handler attributes and javascript: hrefs. This is
-    // a compatibility filter for embedding, not a security boundary.
+    // Removes scripts, event handler attributes and javascript: hrefs.
+    // This is a compatibility filter for embedding, not a security boundary.
     bool sanitize = true;
     double maxDimension = 32768.0;
 };

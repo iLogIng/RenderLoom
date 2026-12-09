@@ -100,6 +100,7 @@ std::size_t findTagEnd(std::string_view text, std::size_t open)
     return std::string_view::npos;
 }
 
+// svg 属性
 struct Attribute {
     std::string name;
     std::string value;
@@ -411,8 +412,8 @@ std::string removeScriptElements(std::string_view svg)
     return output;
 }
 
-// Rewrites a single tag, dropping dangerous attributes. Returns false when the
-// tag is unchanged.
+// Rewrites a single tag, dropping dangerous attributes.
+// Returns false when the tag is unchanged.
 bool isDangerousAttribute(const Attribute& attribute)
 {
     if (isEventAttribute(attribute.name)) {
@@ -528,7 +529,7 @@ bool parseHexColor(std::string_view text, std::uint8_t* r, std::uint8_t* g, std:
     if (text.front() != '#') {
         return false;
     }
-    unsigned int value = 0;
+    unsigned int value = 0x00;
     for (std::size_t i = 1; i < text.size(); ++i) {
         const char c = text[i];
         int digit = -1;
@@ -541,16 +542,19 @@ bool parseHexColor(std::string_view text, std::uint8_t* r, std::uint8_t* g, std:
         } else {
             return false;
         }
+        // 0x0 == 0b0000
         value = (value << 4) | static_cast<unsigned int>(digit);
     }
+    // RGB
     if (text.size() == 7) {
         *r = static_cast<std::uint8_t>((value >> 16) & 0xFF);
         *g = static_cast<std::uint8_t>((value >> 8) & 0xFF);
         *b = static_cast<std::uint8_t>(value & 0xFF);
-        *a = 255;
+        *a = 0xFF;
         *hasAlpha = false;
         return true;
     }
+    // RGBA
     *r = static_cast<std::uint8_t>((value >> 24) & 0xFF);
     *g = static_cast<std::uint8_t>((value >> 16) & 0xFF);
     *b = static_cast<std::uint8_t>((value >> 8) & 0xFF);
@@ -564,6 +568,7 @@ bool isPaintAttribute(std::string_view name)
     return iequals(name, "fill") || iequals(name, "stroke");
 }
 
+// 格式化alpha通道
 std::string formatOpacity(double value)
 {
     if (value >= 1.0) {
@@ -594,6 +599,7 @@ bool expandEightDigitPaint(std::string_view svg, std::string* output)
     std::string out;
     out.reserve(svg.size() + 64);
     bool anyChanged = false;
+    // svg内容的索引指针
     std::size_t cursor = 0;
 
     while (cursor < svg.size()) {
@@ -642,7 +648,7 @@ bool expandEightDigitPaint(std::string_view svg, std::string* output)
             std::uint8_t r = 0;
             std::uint8_t g = 0;
             std::uint8_t b = 0;
-            std::uint8_t a = 255;
+            std::uint8_t a = 0xFF;
             bool hasAlpha = false;
             if (!parseHexColor(trimmed(attribute.value), &r, &g, &b, &a, &hasAlpha)
                 || !hasAlpha) {

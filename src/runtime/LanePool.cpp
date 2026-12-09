@@ -254,6 +254,7 @@ void LanePool::laneMain()
         const double queueMs = elapsedMs(job.submittedAt);
         RuntimeResult result;
 
+        // 未启动
         if (!started) {
             RenderError startError;
             if (!engine->start(config_.readyTimeout, &startError)) {
@@ -261,20 +262,24 @@ void LanePool::laneMain()
                     std::lock_guard lock(mutex_);
                     running_.erase(handleKey(job.handle));
                 }
-                const RenderErrorCode code = startError.code == RenderErrorCode::none
-                                                 ? RenderErrorCode::js_startup_failed
-                                                 : startError.code;
+                const RenderErrorCode code =
+                    startError.code == RenderErrorCode::none
+                        ? RenderErrorCode::js_startup_failed
+                        : startError.code;
                 deliver(job.completion, job.handle,
-                        makeErrorResult(code,
-                                        startError.message.empty() ? std::string("cannot start runtime")
-                                                                   : startError.message,
-                                        queueMs));
+                        makeErrorResult(
+                            code,
+                            startError.message.empty()
+                                ? std::string("cannot start runtime")
+                                : startError.message,
+                            queueMs));
                 continue;
             }
             started = true;
             workerStarts_.fetch_add(1);
         }
 
+        // 引擎运行结果
         EngineResult engineResult;
         if (!job.cancel->load()) {
             engineResult = engine->render(job.request, *job.cancel);
@@ -285,6 +290,7 @@ void LanePool::laneMain()
         }
 
         const bool wasCancelled = job.cancel->load();
+        // 任务被取消
         if (wasCancelled) {
             engineResult.ok = false;
             engineResult.error
@@ -292,20 +298,23 @@ void LanePool::laneMain()
             engine->reset();
             started = false;
         } else if (!engineResult.ok && needsRestart(engineResult.error.code)) {
+            // 引擎响应不正常且需要重启
             engine->reset();
             started = false;
             workerRestarts_.fetch_add(1);
         }
 
+        // 结果
+        result.svg = std::move(engineResult.svg);       // 接收的 svg 文本渲染结果
+        result.queueMs = queueMs;                       // 队列等待时间
+        result.renderMs = static_cast<double>(engineResult.elapsedMs);
         result.ok = engineResult.ok;
-        result.svg = std::move(engineResult.svg);
         result.error = std::move(engineResult.error);
         result.rendererVersion = std::move(engineResult.rendererVersion);
-        result.queueMs = queueMs;
-        result.renderMs = static_cast<double>(engineResult.elapsedMs);
 
         {
             std::lock_guard lock(mutex_);
+            // 按任务句柄清理任务
             running_.erase(handleKey(job.handle));
         }
         deliver(job.completion, job.handle, std::move(result));

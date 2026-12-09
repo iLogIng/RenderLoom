@@ -19,12 +19,14 @@ namespace renderloom {
 
 namespace {
 
+// 自since后已经过的毫秒时间
 double elapsedMs(std::chrono::steady_clock::time_point since)
 {
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - since)
-        .count();
+    return std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - since).count();
 }
 
+// 构造拒绝渲染回执
 RenderResult makeRejectedResult(std::string message)
 {
     RenderResult result;
@@ -33,9 +35,11 @@ RenderResult makeRejectedResult(std::string message)
     return result;
 }
 
+// 渲染器实现
 class RendererImpl final : public Renderer
 {
 public:
+    // 接收渲染器配置
     explicit RendererImpl(RendererConfig config)
         : config_(std::move(config))
     {
@@ -43,18 +47,26 @@ public:
 
     ~RendererImpl() override { shutdown(); }
 
+    // 初始化
     bool initialize(std::string* errorMessage);
 
+    // 提交渲染请求
     JobHandle submit(RenderRequest request, RenderCompletion callback) override;
+    // 取消渲染流程
     bool cancel(JobHandle handle) override;
+    // 取消所有渲染流程
     void cancelAll() override;
+    // 停止渲染
     void shutdown() override;
+    // 渲染器状态
     [[nodiscard]] RendererStats stats() const override;
 
 private:
+    // 注入应对math/mermaid任务的运行时环境
     [[nodiscard]] RuntimeEnv* runtimeFor(Kind kind) const;
     void onRuntimeResult(JobHandle handle, RuntimeResult raw);
     void onPostResult(JobHandle handle, RenderResult result);
+    // 主调度函数
     void dispatcherMain();
     void log(std::string_view message) const;
 

@@ -16,12 +16,14 @@ constexpr std::size_t kMaxThemeValueBytes = 128;
 constexpr double kMaxRasterScale = 8.0;
 constexpr int kMaxRasterDimension = 16384;
 
+// mermaid 内置主题名称
 const std::vector<std::string>& themeNamesStorage()
 {
     static const std::vector<std::string> names{"default", "dark", "forest", "neutral", "base"};
     return names;
 }
 
+// mermaid 内置主题变量
 const std::vector<std::string>& themeVariablesStorage()
 {
     static const std::vector<std::string> names{
@@ -31,11 +33,13 @@ const std::vector<std::string>& themeVariablesStorage()
     return names;
 }
 
+// 查找是否包含字符串值
 bool contains(const std::vector<std::string>& values, std::string_view value)
 {
     return std::find(values.begin(), values.end(), value) != values.end();
 }
 
+// 失败
 RenderError fail(RenderErrorCode code, std::string message)
 {
     return RenderError{code, std::move(message), false};
@@ -68,6 +72,7 @@ std::vector<std::string> mermaidThemeVariableNames()
     return themeVariablesStorage();
 }
 
+// 缓冲建
 std::string MermaidTheme::cacheKey() const
 {
     if (variables.empty()) {

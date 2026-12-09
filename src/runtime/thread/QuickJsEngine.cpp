@@ -74,21 +74,27 @@ bool QuickJsEngine::start(std::chrono::milliseconds readyTimeout, RenderError* e
     return true;
 }
 
+// 构建qjs引擎上下文
 bool QuickJsEngine::createContext(RenderError* error)
 {
+    // 构建qjs引擎运行时
     runtime_ = JS_NewRuntime();
     if (runtime_ == nullptr) {
         error->code = RenderErrorCode::js_startup_failed;
         error->message = "cannot create a QuickJS runtime";
         return false;
     }
+    // 引擎运行时参数
     JS_SetRuntimeInfo(runtime_, "RenderLoom embedded renderer");
     JS_SetMemoryLimit(runtime_, config_.memoryLimitBytes);
     JS_SetMaxStackSize(runtime_, config_.stackSizeBytes);
     JS_SetCanBlock(runtime_, false);
+    // 超时与取消熔断
+    // 注册心跳回调函数，若超时/接收到外部cancel信号，则返回异常并退出
     JS_SetInterruptHandler(runtime_, &QuickJsEngine::interruptHandler, this);
     JS_SetHostPromiseRejectionTracker(runtime_, &QuickJsEngine::rejectionTracker, this);
 
+    // 运行上下文
     context_ = JS_NewContext(runtime_);
     if (context_ == nullptr) {
         JS_FreeRuntime(runtime_);
@@ -97,6 +103,7 @@ bool QuickJsEngine::createContext(RenderError* error)
         error->message = "cannot create a QuickJS context";
         return false;
     }
+    // 使用this指针将当前对象存入上下文
     JS_SetContextOpaque(context_, this);
 
     JSValue global = JS_GetGlobalObject(context_);
@@ -213,35 +220,44 @@ bool QuickJsEngine::drainAvailableJobs(std::string* errorMessage)
     }
 }
 
+// 异步等待期间的事件循环检查
+// 若js卡死在无法resolve的Promise中，挂载的interruptHandler无法触发，此时由该函数进行审查
 bool QuickJsEngine::waitForResponse(std::chrono::steady_clock::time_point deadline,
                                    std::string* errorMessage)
 {
+    // qjs主机的响应结果仍为空
     while (emitted_.empty()) {
+        // 中断
         if (interrupted_.load()) {
             return false;
         }
+        // 超时
         if (std::chrono::steady_clock::now() >= deadline) {
             timedOut_.store(true);
             return false;
         }
 
         JSContext* jobContext = nullptr;
+        // JS有待处理的任务
         const int result = JS_ExecutePendingJob(runtime_, &jobContext);
         if (result < 0) {
             *errorMessage = exceptionText(jobContext != nullptr ? jobContext : context_);
             return false;
         }
+        // 任务队列为空
         if (result == 0) {
-            // A pending promise with no queued job: give the engine a moment to
-            // settle instead of spinning on an empty job queue.
+            // A pending promise with no queued job:
+            // give the engine a moment to settle instead of spinning on an empty job queue.
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
     }
     return true;
 }
 
+// 向qjs主机发布渲染任务
 EngineResult QuickJsEngine::render(const RenderRequest& request, const std::atomic<bool>& cancel)
 {
+    // 引擎执行结果
     EngineResult raw;
     raw.rendererVersion = rendererVersion_;
 
@@ -251,21 +267,31 @@ EngineResult QuickJsEngine::render(const RenderRequest& request, const std::atom
         return raw;
     }
 
+    // 记录启动时间
     const auto started = std::chrono::steady_clock::now();
-    const auto timeout = request.limits.timeout.count() > 0 ? request.limits.timeout
-                                                            : config_.defaultTimeout;
+    // 设定超时时长
+    const auto timeout = request.limits.timeout.count() > 0
+        ? request.limits.timeout
+        : config_.defaultTimeout;
+    // 死线节点
     deadline_ = started + timeout;
+    // 中断
     interrupted_.store(false);
+    // 超时
     timedOut_.store(false);
+    // 发送
     emitted_.clear();
 
+    // 编码的结果
     const std::string line = protocol::encodeRequest(++requestId_, request);
     if (line.size() > protocol::kMaxRequestBytes) {
         raw.error = RenderError{RenderErrorCode::invalid_request, "request exceeds the wire limit", false};
         return raw;
     }
 
+    // quickjs-ng
     JSValue global = JS_GetGlobalObject(context_);
+    // 获得定义好的js处理函数（唯一处理接口）
     JSValue requestFunction = JS_GetPropertyStr(context_, global, "__renderloomRequest");
     if (!JS_IsFunction(context_, requestFunction)) {
         JS_FreeValue(context_, requestFunction);
@@ -275,7 +301,9 @@ EngineResult QuickJsEngine::render(const RenderRequest& request, const std::atom
         broken_.store(true);
         return raw;
     }
+    // 参数
     JSValue argument = JS_NewStringLen(context_, line.data(), line.size());
+    // 调用js处理函数
     JSValue callResult = JS_Call(context_, requestFunction, global, 1, &argument);
     JS_FreeValue(context_, argument);
     JS_FreeValue(context_, requestFunction);
@@ -290,6 +318,7 @@ EngineResult QuickJsEngine::render(const RenderRequest& request, const std::atom
     }
     JS_FreeValue(context_, callResult);
 
+    // 排空错误
     std::string drainError;
     const bool responded = waitForResponse(deadline_, &drainError);
     raw.elapsedMs = static_cast<long long>(elapsedMs(started));
@@ -314,8 +343,10 @@ EngineResult QuickJsEngine::render(const RenderRequest& request, const std::atom
         return raw;
     }
 
+    // 响应
     protocol::Response response;
     std::string parseError;
+    // 从结束任务中解码响应
     if (!protocol::decodeResponse(emitted_, &response, &parseError)) {
         raw.error = RenderError{RenderErrorCode::protocol_error, parseError, false};
         broken_.store(true);
@@ -352,13 +383,16 @@ void QuickJsEngine::destroyContext()
     emitted_.clear();
 }
 
+// 中断回调
 int QuickJsEngine::interruptHandler(JSContext* ctx, void* opaque)
 {
     (void)ctx;
     auto* self = static_cast<QuickJsEngine*>(opaque);
+    // 外部中断
     if (self->interrupted_.load()) {
         return 1;
     }
+    // 超时熔断
     if (std::chrono::steady_clock::now() > self->deadline_) {
         self->timedOut_.store(true);
         return 1;
@@ -366,6 +400,7 @@ int QuickJsEngine::interruptHandler(JSContext* ctx, void* opaque)
     return 0;
 }
 
+// qjs主机回传任务结果
 JSValue QuickJsEngine::hostEmit(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
 {
     auto* self = static_cast<QuickJsEngine*>(JS_GetContextOpaque(ctx));
@@ -375,12 +410,14 @@ JSValue QuickJsEngine::hostEmit(JSContext* ctx, JSValueConst, int argc, JSValueC
     std::size_t length = 0;
     const char* text = JS_ToCStringLen(ctx, &length, argv[0]);
     if (text != nullptr) {
+        // 接收JSON响应体
         self->emitted_.assign(text, length);
         JS_FreeCString(ctx, text);
     }
     return JS_UNDEFINED;
 }
 
+// 主机日志
 JSValue QuickJsEngine::hostLog(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv)
 {
     auto* self = static_cast<QuickJsEngine*>(JS_GetContextOpaque(ctx));

@@ -18,6 +18,7 @@ namespace renderloom {
 // Diagnostic sink. May be called from any worker thread and must be cheap.
 using LogCallback = std::function<void(std::string_view)>;
 
+// 后端类型
 enum class Kind {
     math,
     mermaid,
@@ -48,16 +49,19 @@ struct Theme {
     bool dark = false;
 };
 
+// 运行时限制规约
 struct Limits {
-    // Zero means "use the runtime default for this kind".
+    // Zero(0) means "use the runtime default for this kind".
     std::chrono::milliseconds timeout{0};
-    // Zero means "use the renderer default".
+    // Zero(0) means "use the renderer default".
     std::size_t maxSourceBytes = 0;
-    // Zero means "use RendererConfig::maxOutputBytes". A non-zero value can only
-    // tighten that global limit.
+    // Zero(0) means "use RendererConfig::maxOutputBytes".
+    // A non-zero value can only tighten that global limit.
     std::size_t maxOutputBytes = 0;
-    // Reserved. The effective limit is RuntimeConfig::memoryLimitBytes, fixed
-    // when the execution host starts; a non-zero request value is not applied.
+    // Reserved.
+    // The effective limit is RuntimeConfig::memoryLimitBytes,
+    // fixed when the execution host starts;
+    // a non-zero request value is not applied.
     std::size_t memoryBytes = 0;
 };
 
@@ -68,6 +72,7 @@ struct Color {
     std::uint8_t a = 0;
 };
 
+// 光栅化选项 svg => png
 struct RasterOptions {
     // A raster request without a bitmap is a pure SVG request.
     bool enabled = false;
@@ -79,6 +84,7 @@ struct RasterOptions {
     Color background{};
 };
 
+// 光栅化请求
 struct RenderRequest {
     Kind kind = Kind::math;
     std::string source;
@@ -95,6 +101,7 @@ struct RenderRequest {
 // submitted.
 RENDERLOOM_API bool validateRequest(const RenderRequest& request, RenderError* error);
 
+// 位图 对齐当前lunasvg中的位图结构
 struct Bitmap {
     int width = 0;
     int height = 0;
@@ -105,6 +112,7 @@ struct Bitmap {
     [[nodiscard]] bool empty() const { return width <= 0 || height <= 0 || pixels.empty(); }
 };
 
+// 时间记录
 struct Timing {
     double queueMs = 0.0;
     double renderMs = 0.0;
@@ -112,6 +120,7 @@ struct Timing {
     double totalMs = 0.0;
 };
 
+// math/mermaid => svg 渲染结果
 struct RenderResult {
     bool ok = false;
     // Normalized, self-contained SVG: absolute pixel dimensions, viewBox
