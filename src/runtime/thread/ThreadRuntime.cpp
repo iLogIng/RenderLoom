@@ -12,6 +12,7 @@ namespace renderloom {
 
 namespace {
 
+// Thread-backed RuntimeEnv using embedded QuickJS-ng.
 class ThreadRuntime final : public RuntimeEnv
 {
 public:
@@ -23,6 +24,7 @@ public:
         laneConfig.maxQueue = config_.maxQueue;
         laneConfig.readyTimeout = config_.readyTimeout;
         laneConfig.log = config_.log;
+        // Build one embedded engine per lane.
         laneConfig.makeEngine = [this]() -> std::unique_ptr<detail::JsEngine> {
             detail::QuickJsEngineConfig engineConfig;
             engineConfig.bundleSource = config_.embeddedBundle;
@@ -32,9 +34,11 @@ public:
             engineConfig.memoryLimitBytes = config_.memoryLimitBytes;
             engineConfig.stackSizeBytes = config_.stackSizeBytes;
             engineConfig.log = config_.log;
+            // Each lane owns its own QuickJS engine.
             return std::make_unique<detail::QuickJsEngine>(std::move(engineConfig));
         };
         pool_ = std::make_unique<detail::LanePool>(std::move(laneConfig));
+        // Starts the lane threads.
         pool_->start();
     }
 
@@ -54,6 +58,7 @@ public:
         return capabilities;
     }
 
+    // Submits a render request to the lane pool.
     bool submit(JobHandle handle,
                 const RenderRequest& request,
                 RuntimeCompletion completion) override
@@ -78,6 +83,7 @@ private:
     std::unique_ptr<detail::LanePool> pool_;
 };
 
+// Only math and mermaid requests are valid for this runtime.
 bool validKind(Kind kind)
 {
     return kind == Kind::math || kind == Kind::mermaid;
@@ -85,12 +91,14 @@ bool validKind(Kind kind)
 
 } // namespace
 
+// Creates a thread runtime backed by QuickJS-ng.
 std::unique_ptr<RuntimeEnv> createThreadRuntime(const ThreadRuntimeConfig& config,
                                                 std::string* errorMessage)
 {
     if (errorMessage != nullptr) {
         errorMessage->clear();
     }
+    // Returns nullptr and fills errorMessage on invalid configuration.
     const auto fail = [errorMessage](std::string message) {
         if (errorMessage != nullptr) {
             *errorMessage = std::move(message);

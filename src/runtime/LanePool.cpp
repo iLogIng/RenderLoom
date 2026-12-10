@@ -157,6 +157,7 @@ void LanePool::cancelAll()
     cv_.notify_all();
 }
 
+// Stops the lanes and completes every accepted job before returning.
 void LanePool::shutdown()
 {
     {

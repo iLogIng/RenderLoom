@@ -21,7 +21,7 @@ struct QuickJsEngineConfig {
     LogCallback log;
 };
 
-// One embedded QuickJS-ng runtime/context. Not thread-safe; owned by one lane.
+// One embedded QuickJS-ng runtime/context. Not thread-safe; one lane owns it.
 class QuickJsEngine final : public JsEngine
 {
 public:

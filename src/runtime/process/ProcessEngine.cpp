@@ -21,6 +21,7 @@ namespace renderloom::detail {
 
 namespace {
 
+// Remaining time until the deadline, in milliseconds.
 std::chrono::milliseconds remainingMs(std::chrono::steady_clock::time_point deadline)
 {
     const auto now = std::chrono::steady_clock::now();

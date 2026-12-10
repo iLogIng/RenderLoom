@@ -12,6 +12,7 @@ namespace renderloom {
 
 namespace {
 
+// Process-backed RuntimeEnv. Planned for removal with the thread-only change.
 class ProcessRuntime final : public RuntimeEnv
 {
 public:
@@ -23,6 +24,7 @@ public:
         laneConfig.maxQueue = config_.maxQueue;
         laneConfig.readyTimeout = config_.readyTimeout;
         laneConfig.log = config_.log;
+        // Build one child-process engine per lane.
         laneConfig.makeEngine = [this]() -> std::unique_ptr<detail::JsEngine> {
             detail::ProcessEngine::Config engineConfig;
             engineConfig.qjsPath = config_.qjsPath;
@@ -35,9 +37,11 @@ public:
             engineConfig.maxResponseBytes = config_.maxOutputBytes;
             engineConfig.maxStderrLineBytes = config_.maxStderrLineBytes;
             engineConfig.log = config_.log;
+            // Each lane owns its own qjs child process.
             return std::make_unique<detail::ProcessEngine>(std::move(engineConfig));
         };
         pool_ = std::make_unique<detail::LanePool>(std::move(laneConfig));
+        // Starts the lane threads.
         pool_->start();
     }
 

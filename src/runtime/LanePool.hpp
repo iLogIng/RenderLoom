@@ -42,6 +42,7 @@ public:
 
     void start();
 
+    // Submits a render request to the lane queue.
     bool submit(JobHandle handle,
                 RenderRequest request,
                 std::chrono::steady_clock::time_point submittedAt,
