@@ -37,8 +37,9 @@
 | CLI | `render` / `batch` / `bench`，headless Qt 回归 | `test_cli_headless_qt` |
 | 工具 | 依赖获取、bundle 构建、内存采样、CMake presets | `tools/`、`CMakePresets.json` |
 | 字体/换行 | LunaSVG/QtSvg 显式字体注册（文件/内存）；顶层 `\\`/`\newline` 容错选项 | `test_raster.cpp`、`test_process_runtime.cpp`、`test_thread_runtime.cpp` |
+| T0 | thread golden（13 fixtures）与线程故障用例 | `test_golden.cpp`、`tests/golden/`、`test_thread_runtime.cpp` |
 
-测试：`ctest --preset dev` 7/7 通过（约 4 s）；`svg-only` 预设也能构建并通过可用用例。
+测试：`ctest --preset dev` 8/8 通过（约 5 s）；`svg-only` 预设也能构建并通过可用用例。
 
 ## 3. 测量摘要
 
@@ -87,8 +88,8 @@
 当前优先级、里程碑与验收见 [`ROADMAP.md`](ROADMAP.md)；
 thread-only 的改动面、测试策略与实施顺序见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 
-1. **thread-only 重构**（当前阶段）：先补 thread golden 与故障测试，再删除
-   process/NDJSON/qjs worker；保留 `RuntimeEnv`；
+1. **thread-only 重构**（当前阶段）：T0 已完成（golden + 线程故障测试），
+   T1 删除 process/NDJSON/qjs worker；保留 `RuntimeEnv`；
 2. R1 使能：install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
    外部 Qt 控件在 `rich-text-render` 中验证；
 3. R2：以 `third_party/pugixml` 做 DOM 解析与白名单；未知元素删除并继续；

@@ -1,0 +1,83 @@
+{
+  "renderers": {
+    "mathjax": {
+      "package": "mathjax-full",
+      "version": "3.2.2"
+    },
+    "mermaid-full": {
+      "package": "mermaid",
+      "version": "13.0.0-alpha.3"
+    }
+  },
+  "runtime": "quickjs-ng-0.18.0",
+  "goldens": {
+    "math": {
+      "cases.tex.svg": {
+        "sha256": "facb61dddb43ee6ec7660df2d618237ace7fb5082376fed5d6a02d98cfb62fef",
+        "size": 8475
+      },
+      "cjk.tex.svg": {
+        "sha256": "2cd34a6df4362383e204104f48db17c1ad9ce9e0a158ca3aeebf99383ad90001",
+        "size": 4438
+      },
+      "inline.tex.svg": {
+        "sha256": "778925da75a06057483a3196fd98af69c0b41be01110afd543018b50e7ad057e",
+        "size": 3746
+      },
+      "integral.tex.svg": {
+        "sha256": "918a02291b342fb8e8194035151662ec6c39dd9958340947658fe095835b0b68",
+        "size": 7290
+      },
+      "matrix.tex.svg": {
+        "sha256": "cf404a84af12ce93aec7837dbf70485f1acf034ed1b08eb79f952d3e190a5bc6",
+        "size": 8684
+      },
+      "quadratic.tex.svg": {
+        "sha256": "84f45fbf3c2bd409766586175f7e1fb68522d83c7b242fe1a455aabdece4fd76",
+        "size": 6140
+      },
+      "series.tex.svg": {
+        "sha256": "fe1af88dbfc40ff30fda06649200520093f4d7413532d37549ffbfe9f0fb0504",
+        "size": 12059
+      }
+    },
+    "mermaid": {
+      "class.mmd.svg": {
+        "sha256": "b97f155e6bc8e08fa9749674545eb39d5bd2bd77093ef26b285fb928576a56ea",
+        "size": 2522
+      },
+      "flowchart.mmd.svg": {
+        "sha256": "03fca2660bf4de7bfa12f6cbdeeef1a70ce13773f9742b5339aadc301c4a989f",
+        "size": 3130
+      },
+      "gantt.mmd.svg": {
+        "sha256": "9bbbcf9a0a9e72bec712f5eacbbc23853a82969202e33be4b826e6b004e35467",
+        "size": 4252
+      },
+      "pie.mmd.svg": {
+        "sha256": "f48b4ba5f5db0c647fdaa299f6c2388d98eaeaf393170066b5f898b0e8998ab9",
+        "size": 2082
+      },
+      "sequence.mmd.svg": {
+        "sha256": "d744e42b6e8c8431aaf29a98fd4bdca3d1ab0d241aca4733ab62c4c12227227d",
+        "size": 4537
+      },
+      "state.mmd.svg": {
+        "sha256": "d1ea2bad577bd0eba7980e1ea2fbda4f5f43757f9837977cc40a0e65f700b61b",
+        "size": 4244
+      }
+    }
+  },
+  "bundles": {
+    "mathjax": {
+      "file": "mathjax-embed.mjs",
+      "sha256": "f7a32556624f9b1a6cbb56842fb3e0e616e65095584f5ebf2e5bb8c47c577f1a",
+      "size": 1816212
+    },
+    "mermaid": {
+      "file": "mermaid-embed.mjs",
+      "sha256": "26eb4a7bd0cb2db842772b2965407c1e88af2a84294639c52154261e9c0d1234",
+      "size": 2183429
+    }
+  }
+}

@@ -9,6 +9,7 @@ function(renderloom_add_test name)
     target_compile_definitions(${name} PRIVATE
         RENDERLOOM_TEST_FIXTURES="${CMAKE_SOURCE_DIR}/tests/fixtures"
         RENDERLOOM_TEST_DIST="${CMAKE_SOURCE_DIR}/js/dist"
+        RENDERLOOM_TEST_GOLDEN="${CMAKE_SOURCE_DIR}/tests/golden"
         ${T_DEFS})
     if(TARGET qjs_exe)
         target_compile_definitions(${name} PRIVATE
@@ -42,6 +43,12 @@ renderloom_add_test(test_thread_runtime
     SOURCES test_thread_runtime.cpp
     LIBS ${RUNTIME_TEST_LIBS}
     DEFS ${RUNTIME_TEST_DEFS})
+if(TARGET renderloom_runtime_thread)
+    renderloom_add_test(test_golden
+        SOURCES test_golden.cpp
+        LIBS renderloom_runtime_thread
+        DEFS RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+endif()
 renderloom_add_test(test_parity
     SOURCES test_parity.cpp
     LIBS ${RUNTIME_TEST_LIBS}

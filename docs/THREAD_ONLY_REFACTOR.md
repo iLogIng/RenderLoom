@@ -1,6 +1,6 @@
 # THREAD_ONLY_REFACTOR：阶段性重构记录
 
-- Status: Planned（未开始）
+- Status: In progress（T0 完成，T1 待开始）
 - Date: 2026-12-10
 - Scope: 删除内置 process runtime，保留 `RuntimeEnv`，把硬隔离移到宿主进程
 - Related: [`ROADMAP.md`](ROADMAP.md)、[`STATUS.md`](STATUS.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`PROTOCOL.md`](PROTOCOL.md)、[`Implement/ProcessRuntime.md`](Implement/ProcessRuntime.md)
@@ -42,6 +42,7 @@
 - `master` 已包含 font fallback、顶层换行容错和决策文档；
 - 代码仍同时提供 thread 与 process 两种运行时；
 - `ctest --preset dev` 为 7/7；
+- T0 已建立 13 个 thread golden 与线程故障用例；此后测试为 8/8；
 - 没有 install/export、CI、Android 证据；
 - R1（Qt 消费者）与 R2（SVG 策略）已延后，等待 thread-only 稳定。
 
@@ -183,13 +184,15 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 
 ## 7. 实施顺序
 
-### T0：基线（不改行为）
+### T0：基线（不改行为）——已完成
 
-- 添加 thread golden 生成器/测试；
-- 补 thread 超时、取消、shutdown、OOM 故障测试；
-- 保留 process/thread parity，确认 golden 稳定。
+- `tests/test_golden.cpp` 生成/比较 13 个 fixtures 的 thread golden；
+- `tests/golden/manifest.json` 固定 embed bundle SHA-256 与 renderer 版本；
+- `tests/test_thread_runtime.cpp` 增加 bundle 启动失败、协议错误、运行中取消、
+  shutdown 挂起任务等用例；原有 timeout/OOM/cancel 保留；
+- process/thread parity 仍保留，golden 已通过。
 
-验收：现有测试与 golden 同时通过。
+验收：`ctest --preset dev` 8/8 通过。
 
 ### T1：移除 process 表面
 
