@@ -115,7 +115,7 @@ build/dev/renderloom render --kind math \
     --font /path/DroidSansFallbackFull.ttf \
     --png out.png
 
-# 允许顶层 \\ 换行（AI 常见输入；默认仍保持 LaTeX 语义）
+# 允许顶层 \\ 换行（常见输入；默认仍保持 LaTeX 语义）
 build/dev/renderloom render --kind math \
     --wrap-linebreaks \
     --file formula.tex
@@ -135,6 +135,7 @@ build/dev/renderloom render --kind math \
     --raster lunasvg \
     --scale 2 \
     --background FFFFFFFF \
+    --wrap-linebreaks \
     --file formula.tex \
     --png out.png \
     --json
