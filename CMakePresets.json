@@ -16,54 +16,59 @@
       }
     },
     {
-      "name": "debug",
-      "displayName": "Debug build with tests",
-      "inherits": "base",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "RENDERLOOM_BUILD_TESTS": "ON"
-      }
-    },
-    {
       "name": "dev",
-      "displayName": "Desktop development (thread + process, LunaSVG + QtSvg)",
+      "displayName": "Full development: thread + process, LunaSVG + QtSvg, tests",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "RENDERLOOM_BUILD_TESTS": "ON",
         "RENDERLOOM_BUILD_CLI": "ON",
         "RENDERLOOM_ENABLE_THREAD_RUNTIME": "ON",
+        "RENDERLOOM_ENABLE_PROCESS_RUNTIME": "ON",
         "RENDERLOOM_RASTER_LUNASVG": "ON",
         "RENDERLOOM_RASTER_QT": "ON"
       }
     },
     {
-      "name": "no-qt",
-      "displayName": "No Qt dependency (LunaSVG only)",
-      "inherits": "dev",
-      "cacheVariables": {
-        "RENDERLOOM_RASTER_QT": "OFF"
-      }
-    },
-    {
       "name": "release",
-      "displayName": "Release build",
+      "displayName": "Full release: thread + process, LunaSVG + QtSvg, no tests",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "RENDERLOOM_BUILD_TESTS": "OFF"
+        "RENDERLOOM_BUILD_TESTS": "OFF",
+        "RENDERLOOM_BUILD_CLI": "ON",
+        "RENDERLOOM_ENABLE_THREAD_RUNTIME": "ON",
+        "RENDERLOOM_ENABLE_PROCESS_RUNTIME": "ON",
+        "RENDERLOOM_RASTER_LUNASVG": "ON",
+        "RENDERLOOM_RASTER_QT": "ON"
       }
     },
     {
       "name": "svg-only",
-      "displayName": "Minimal build: SVG only, no embedded runtime, no raster",
+      "displayName": "SVG only: thread runtime, no raster, no CLI",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "RENDERLOOM_ENABLE_THREAD_RUNTIME": "OFF",
+        "RENDERLOOM_BUILD_TESTS": "ON",
+        "RENDERLOOM_BUILD_CLI": "OFF",
+        "RENDERLOOM_ENABLE_THREAD_RUNTIME": "ON",
+        "RENDERLOOM_ENABLE_PROCESS_RUNTIME": "OFF",
         "RENDERLOOM_RASTER_LUNASVG": "OFF",
-        "RENDERLOOM_RASTER_QT": "OFF",
-        "RENDERLOOM_BUILD_TESTS": "ON"
+        "RENDERLOOM_RASTER_QT": "OFF"
+      }
+    },
+    {
+      "name": "core-only",
+      "displayName": "Core only: no runtime, no raster, no CLI",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "RENDERLOOM_BUILD_TESTS": "ON",
+        "RENDERLOOM_BUILD_CLI": "OFF",
+        "RENDERLOOM_ENABLE_THREAD_RUNTIME": "OFF",
+        "RENDERLOOM_ENABLE_PROCESS_RUNTIME": "OFF",
+        "RENDERLOOM_RASTER_LUNASVG": "OFF",
+        "RENDERLOOM_RASTER_QT": "OFF"
       }
     }
   ],
@@ -73,20 +78,16 @@
       "configurePreset": "dev"
     },
     {
-      "name": "debug",
-      "configurePreset": "debug"
-    },
-    {
       "name": "release",
       "configurePreset": "release"
     },
     {
-      "name": "no-qt",
-      "configurePreset": "no-qt"
-    },
-    {
       "name": "svg-only",
       "configurePreset": "svg-only"
+    },
+    {
+      "name": "core-only",
+      "configurePreset": "core-only"
     }
   ],
   "testPresets": [
@@ -100,6 +101,13 @@
     {
       "name": "svg-only",
       "configurePreset": "svg-only",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "core-only",
+      "configurePreset": "core-only",
       "output": {
         "outputOnFailure": true
       }

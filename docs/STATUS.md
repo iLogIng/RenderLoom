@@ -39,7 +39,8 @@
 | 字体/换行 | LunaSVG/QtSvg 显式字体注册（文件/内存）；顶层 `\\`/`\newline` 容错选项 | `test_raster.cpp`、`test_process_runtime.cpp`、`test_thread_runtime.cpp` |
 | T0 | thread golden（13 fixtures）与线程故障用例 | `test_golden.cpp`、`tests/golden/`、`test_thread_runtime.cpp` |
 
-测试：`ctest --preset dev` 8/8 通过（约 5 s）；`svg-only` 预设也能构建并通过可用用例。
+测试：`ctest --preset dev` 8/8 通过（约 5 s）；`svg-only` 6 个用例中 2 个跳过，
+`core-only` 只运行 core 用例；`release` 构建通过。
 
 ## 3. 测量摘要
 

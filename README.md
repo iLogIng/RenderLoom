@@ -97,8 +97,25 @@ cmake --build --preset dev
 ctest --preset dev
 ```
 
-预设有 `dev`、`debug`、`release`、`no-qt`、`svg-only`；`svg-only` 不编入内嵌运行时
-和位图 adapter，只保留核心 + 进程运行时。
+主构建预设：
+
+| Preset | 内容 |
+|---|---|
+| `dev` | 全量开发：thread + process、LunaSVG + QtSvg、CLI、测试 |
+| `release` | 全量发布：同 `dev`，Release，测试关闭 |
+| `svg-only` | thread runtime，无 raster、无 CLI；只输出 SVG 的库/测试配置 |
+| `core-only` | 无 runtime、无 raster、无 CLI；只验证 core |
+
+需要 Debug 符号或去掉 Qt 时，不必新增主预设，直接在 `dev` 上覆盖缓存变量：
+
+```bash
+cmake --preset dev -DCMAKE_BUILD_TYPE=Debug
+cmake --preset dev -DRENDERLOOM_RASTER_QT=OFF   # LunaSVG-only
+```
+
+`svg-only` 暂不启用 CLI：当前 CLI 默认 process，thread-only 删除 process 后会把
+默认改为 thread，再恢复 CLI。`core-only` 只构建 `test_core`，其余 runtime 用例
+按预期跳过。
 
 没有网络或不想构建 bundle 时，`ctest` 会跳过依赖 bundle 的用例，而不是失败。
 

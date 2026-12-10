@@ -132,9 +132,21 @@ Host process A (optional, outside the library)
 
 - 删除 `renderloom_runtime_process` target 与 `RENDERLOOM_CLI_HAS_PROCESS_RUNTIME`；
 - 删除测试对 process target/qjs 的依赖；
-- `dev` 描述改为 thread runtime；
-- `svg-only` 改为 core-only（当前它在 UNIX 下仍隐含构建 process）；
+- 删除临时选项 `RENDERLOOM_ENABLE_PROCESS_RUNTIME`；
+- `dev`/`release` 描述改为 thread runtime；
+- `svg-only` 保持 thread runtime、无 raster；T1 删除 process 后 CLI 默认 thread，
+  再恢复该 preset 的 CLI；
+- `core-only` 保持无 runtime、无 raster、无 CLI；
 - `test_cli_headless_qt` 的 target 条件改为 thread + qtsvg。
+
+构建矩阵（确认目标）：
+
+| Preset | Build type | Runtime | Raster | CLI | Tests |
+|---|---|---|---|---|---|
+| `dev` | RelWithDebInfo | thread + process（T1 前） | LunaSVG + QtSvg | ON | ON |
+| `release` | Release | thread + process（T1 前） | LunaSVG + QtSvg | ON | OFF |
+| `svg-only` | RelWithDebInfo | thread | OFF | OFF（T1 后 ON） | ON |
+| `core-only` | RelWithDebInfo | OFF | OFF | OFF | ON（core only） |
 
 ### 5.6 tests
 
@@ -199,7 +211,8 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 - 删除 `ProcessRuntime` 头/实现、CMake target、CLI 运行时选项；
 - 删除 process 测试与 worker fixtures；
 - 保留 `RuntimeEnv` 和 ThreadRuntime；
-- `svg-only` 改 core-only。
+- 删除临时 `RENDERLOOM_ENABLE_PROCESS_RUNTIME`；
+- `svg-only` 恢复 CLI，`core-only` 保持 core-only。
 
 验收：thread-only 构建与测试通过；无 process 符号/目标。
 
@@ -230,7 +243,7 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 | golden 随版本漂移 | 固定 bundle/manifest；更新 golden 必须显式 |
 | thread 故障覆盖不足 | 补 T0 的故障用例 |
 | `PROTOCOL.md` 是文档权威第 2 位 | 删除时同步更新 AGENTS 权威列表 |
-| `svg-only` 语义变化 | 改名/说明为 core-only |
+| `svg-only` 语义变化 | 保持 thread + 无 raster；`core-only` 独立验证 core |
 | API/CLI 破坏性变化 | 0.1.0 未冻结；README/ROADMAP 记录 |
 | `RuntimeEnv` 语义被误删 | 保留接口，只删内置 process |
 | qjs 依赖混淆 | QuickJS-ng 库保留；qjs 可执行文件删除 |
@@ -239,7 +252,7 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 
 - `RuntimeIsolation::process` 是否保留：建议保留给宿主代理，仓库内只报告 thread；
 - `JsEngine`/`LanePool` 是否在后续折叠：本轮不做，保留测试缝；
-- `svg-only` 是否改名 `core-only`；
+- T1 后 `svg-only` 是否恢复 CLI（默认 thread）；
 - golden 的存储格式与更新命令；
 - 是否 bump 版本（0.1.0 未冻结，可暂不 bump）；
 - 宿主 worker 进程示例放在哪个外部仓库/目录。

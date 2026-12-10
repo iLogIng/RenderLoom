@@ -172,7 +172,9 @@ cmake --build --preset dev
 ctest --preset dev
 ```
 
-- 预设：`dev`、`debug`、`release`、`no-qt`、`svg-only`。
+- 主预设：`dev`、`release`、`svg-only`、`core-only`。
+  Debug 用 `dev` + `-DCMAKE_BUILD_TYPE=Debug`；LunaSVG-only 用 `dev` +
+  `-DRENDERLOOM_RASTER_QT=OFF`。
 - 每个 bug 修复必须有回归测试；接口变化必须同时更新对齐/并发/错误用例。
 - 不允许为了通过测试而跳过失败用例、伪造输出或删除断言；
   没有 bundle 或网络时，测试以 `SKIP_RETURN_CODE` 明确跳过，而不是误报 PASS。

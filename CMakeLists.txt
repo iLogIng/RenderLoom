@@ -4,6 +4,7 @@ project(RenderLoom VERSION 0.1.0 LANGUAGES C CXX)
 option(RENDERLOOM_BUILD_TESTS "Build the test suite" ON)
 option(RENDERLOOM_BUILD_CLI "Build the renderloom command line tool" ON)
 option(RENDERLOOM_ENABLE_THREAD_RUNTIME "Build the embedded QuickJS-ng runtime component" ON)
+option(RENDERLOOM_ENABLE_PROCESS_RUNTIME "Build the POSIX qjs subprocess runtime" ON)
 option(RENDERLOOM_RASTER_LUNASVG "Build the LunaSVG raster adapter" ON)
 option(RENDERLOOM_RASTER_QT "Build the QtSvg raster adapter" ON)
 
@@ -99,7 +100,7 @@ if(RENDERLOOM_HAS_THREAD_RUNTIME)
     message(STATUS "RenderLoom: renderloom::runtime-thread enabled")
 endif()
 
-if(UNIX)
+if(UNIX AND RENDERLOOM_ENABLE_PROCESS_RUNTIME)
     add_library(renderloom_runtime_process STATIC
         src/runtime/process/ProcessEngine.cpp
         src/runtime/process/ProcessRuntime.cpp)
@@ -112,8 +113,11 @@ if(UNIX)
         PUBLIC renderloom_core
         PRIVATE renderloom_lane_pool renderloom_warnings)
     message(STATUS "RenderLoom: renderloom::runtime-process enabled")
-else()
+elseif(NOT UNIX)
     message(STATUS "RenderLoom: renderloom::runtime-process is POSIX-only and will not be built")
+else()
+    message(STATUS "RenderLoom: renderloom::runtime-process disabled by "
+                   "RENDERLOOM_ENABLE_PROCESS_RUNTIME")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -169,7 +173,7 @@ if(RENDERLOOM_BUILD_CLI)
         target_compile_definitions(renderloom_cli PRIVATE RENDERLOOM_CLI_HAS_THREAD_RUNTIME)
         add_dependencies(renderloom_cli qjs_exe)
     endif()
-    if(UNIX)
+    if(UNIX AND RENDERLOOM_ENABLE_PROCESS_RUNTIME)
         target_link_libraries(renderloom_cli PRIVATE renderloom_runtime_process)
         target_compile_definitions(renderloom_cli PRIVATE RENDERLOOM_CLI_HAS_PROCESS_RUNTIME)
     endif()
