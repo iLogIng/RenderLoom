@@ -1,7 +1,7 @@
 # ROADMAP
 
 - Status: Draft
-- Date: 2026-12-09
+- Date: 2026-12-10
 - Scope: 计划中的工程方向、里程碑、验收与决策门；不定义接口行为
 - Related: `DESIGN.md`、`docs/STATUS.md`、`docs/Interface/`、`docs/Implement/`、`docs/FLOW.md`
 
@@ -13,38 +13,49 @@
 
 - RenderLoom 本身是窄众基础设施；它的价值需要一个具体消费者来兑现。
 - 消费者优先级：**Qt 富文本控件** > CLI/服务端渲染 > 跨语言 SDK。
-- 因此顺序是：先让 Qt 消费者跑通，再补分发与安全，最后才考虑跨语言与更多平台。
+- 因此顺序是：先让外部 Qt 消费者跑通，同时完成消费使能与 R2 安全策略；
+  分发与平台随后，最后才考虑跨语言。
 - 没有消费者验证的功能（C ABI、Android 全量应用、预编译字节码）不应提前投入。
+
+### 0.1 范围边界
+
+- 本仓库只维护无头内核、执行宿主、光栅、bundle 构建与分发、接口文档；
+  **不包含 Markdown 解析、Qt 模型或控件实现**。
+- Qt 消费者（M0/M1）代码放在 `rich-text-render`，作为本仓库的外部验证；
+  RenderLoom 侧只负责“使它可被消费”，不跟随其 UI 设计。
+- 因此 R1 在本仓库的完成标准是 **外部消费者使能**，不是交付 Qt 控件。
 
 ## 1. 工作流
 
 | ID | 目标 | 优先级 | 依赖 | 完成标准 |
 |---|---|---|---|---|
-| R1 | Qt 消费者：`renderloom-qt` + `MarkdownPreviewWidget` | P0 | 现有 `rich-text-render` 模块 | 独立 Qt 工程可通过 CMake 使用控件渲染 Markdown |
+| R1 | Qt 消费者使能（外部实现）：thread 路径、install/export、bundle 注入 | P0 | 无 | RenderLoom 可被独立 CMake 工程消费；外部 M0/M1 有验证记录 |
 | R2 | SVG 策略与安全清洗（评估 pugixml） | P0 | 无 | 白名单策略 + 对抗测试；不宣称完整沙箱 |
 | R3 | 分发与接入门槛：install/export、CI、预构建 bundle/CLI | P1 | R1 的消费方式确定 | `find_package(RenderLoom)` 可用；CI 构建测试；Release 产物带 SHA-256 |
 | R4 | 性能与边界：Mermaid fixtures、qjs 字节码测量 | P1 | R1 的真实内容 | 边界用例通过；字节码收益有数据 |
-| R5 | 平台：Android NDK 最小验证 → Qt for Android；Windows 执行宿主 | P2 | R1/R3 | 至少一个移动端真机证据；Windows 另行评估 |
-| R6 | 文档、示例与对比基准 | P2 | R1 有可展示控件 | README 演示图、Qt 示例、可复现对照数据 |
+| R5 | 平台：Android NDK 最小验证 → 外部 Qt for Android；Windows 走 thread | P2 | R1/R3 | 至少一个移动端真机证据；隔离由宿主进程负责 |
+| R6 | 文档、示例与对比基准 | P2 | R1 使能完成、外部控件可展示 | RenderLoom C++ 示例、README 演示、可复现对照数据 |
 
 ## 2. 里程碑
 
-### M0：观察者替换（不改 UI）
+### M0（外部，rich-text-render）：观察者替换
 
-在 `rich-text-render` 内用 RenderLoom 替换 `RendererService` 与 `RendererWorker`，
-保持 `MainWindow`、Markdown 预处理、文档构建和缓存路径不变。
+本里程碑不在 RenderLoom 仓库实现，只作为消费验证记录。在 `rich-text-render` 内
+用 RenderLoom 替换 `RendererService` 与 `RendererWorker`，保持 `MainWindow`、
+Markdown 预处理、文档构建和缓存路径不变。
 
 验收：
 
 - 同一批 Markdown 文档在旧实现与新实现下生成等价的 block 数量与 SVG；
 - 深色/浅色、代码高亮、表格、列表、图片与链接行为不变；
 - 取消、主题切换、文件切换不会留下挂起任务；
-- 桌面默认 process，thread 可通过配置切换；
+- 默认 thread；process 作为可选后端，不阻塞 M0；
 - 现有测试全部通过，新增一条 RenderLoom 适配器回归测试。
 
-### M1：抽出 Qt 控件库
+### M1（外部，rich-text-render）：抽出 Qt 控件模块
 
-新建 `renderloom-qt`（或等价命名的独立库），包含：
+先在 `rich-text-render` 内作为独立模块，再决定是否独立成库；不放进 RenderLoom
+仓库，也不把 Qt 类型带入 `renderloom::core`。模块包含：
 
 - `MarkdownRenderController`：预处理 → RenderLoom 提交 → 文档构建 → 对象注册 → 刷新；
 - `MarkdownPreviewWidget`：`setMarkdown`、`appendMarkdown`、主题、base URL、取消；
@@ -56,7 +67,8 @@
 - 控件不依赖 `MainWindow`、文件历史、设置窗口；
 - 回调线程正确切回 GUI 线程；
 - 缓存键包含库版本、renderer 版本、kind、source、主题与 raster 参数；
-- 控件可被另一个 Qt 工程通过 CMake 直接消费。
+- 控件可被另一个 Qt 工程通过 CMake 直接消费；
+- 控件/继承与组合方式、bundle 的 qrc/外部文件选择，均在该仓库内决定。
 
 ### M2：安全与分发
 
@@ -66,7 +78,8 @@
 - 拒绝 `script`、事件属性、`javascript:`、外部 `href`、`foreignObject`（按策略）、
   `<!DOCTYPE>`/实体异常输入；
 - 对抗语料与回归测试入库；
-- `install/export` + `find_package(RenderLoom)`；
+- `install/export` + `find_package(RenderLoom)`；这是 R1 使能的前置，
+  可以在 M2 之前先完成；
 - CI 构建与测试；Release 附带 CLI、`js/dist`、manifest 与 SHA-256。
 
 ### M3：Android 最小验证
@@ -77,7 +90,7 @@
 - 资产形式的 embed bundle 可加载；
 - 不启动 qjs 子进程即可渲染 MathJax/Mermaid；
 - 记录真机/模拟器冷启动、耗时与峰值内存；
-- 再评估 Qt for Android 控件集成。
+- 再评估外部 Qt for Android 控件集成。
 
 ### M4：按数据决策的优化
 
@@ -87,37 +100,77 @@
 
 ## 3. 工作流说明
 
-### R1 Qt 消费者
+### R1 Qt 消费者使能（外部实现）
 
-动机：RenderLoom 需要真实消费者来验证 API、线程与缓存边界；Qt 控件同时是
-最直接的可展示产品。
+动机：RenderLoom 需要真实消费者验证 API；但 Qt/控件实现属于 `rich-text-render`，
+本仓库只负责让外部消费者能够接入。
 
-范围：
+本仓库范围：
 
-- 复用 `rich-text-render` 的 `MarkdownPreprocessor`、`MarkdownDocumentBuilder`、
-  `SvgObjectHandler`、`SvgCache`、`PreviewStyle`；
-- 删除或替换 `RendererWorker` 与 `RendererService` 的 qjs 进程调度；
-- `MainWindow` 保留为示例应用，不进入控件库。
+- `runtime-thread` 的公开 API、文档与测试（已具备）；
+- `install/export` 与组件包，使外部工程可以 `find_package(RenderLoom)`；
+- bundle 安装/分发约定：库只接收宿主传入的 bundle 字符串，不读路径；
+- 字体 fallback、顶层换行选项（已具备）；
+- 最小 C++ 宿主示例可作为 R6，不作为 R1 验收。
+
+外部 `rich-text-render` 范围：
+
+- M0：`RendererService` 适配器替换，默认 thread；
+- M1：在 `rich-text-render` 内先作为独立模块，再决定是否独立成库；
+- 控件可调用 `setMarkdown`、主题、取消；流式与缓存属于外部实现。
+
+已确认的消费决策：
+
+- Qt 控件默认 **thread runtime**；process 作为可选后端；
+- 控件 request builder 默认 `wrapTopLevelLineBreaks = true`；
+  RenderLoom 的 `RenderRequest` 默认仍为 `false`；
+- 控件继承 `QTextBrowser` 还是组合 `QWidget`，以及 bundle 用 qrc 还是外部
+  文件，均推迟到外部实践时决定。
 
 不做：
 
-- 把 Markdown 解析或 Qt 类型放进 `renderloom::core`；
-- 第一版就做增量 block diff、可见区域优先、跨消息选区；
-- 把示例应用的设置、历史、文件导航塞进控件。
+- 在本仓库加入 Qt 类型、Markdown 解析或控件；
+- 为尚未完成的控件提前增加 `renderloom::qt` 目标；
+- 把外部 UI 需求变成 RenderLoom 的公开 API。
 
 ### R2 SVG 策略与安全清洗
 
 动机：当前清洗是字符串扫描，不是白名单；这与 `DESIGN.md` 的安全边界承诺不符。
-引入 XML DOM 解析可以把“格式归一化”和“元素/属性策略”分开，并为后续安全审计提供基础。
+XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为安全审计提供基础。
 
-候选：`pugixml`（MIT，DOM，单头文件 + 单实现文件，可无异常编译）。
-评估结论与集成方式见当次决策记录；本文件只约定验收：
+解析器：
+
+- 采用 `pugixml`，固定版本 vendor 在 `third_party/pugixml`；
+- 只出现在 `src/core`，不进入公开头；MIT；
+- 以 `PUGIXML_NO_EXCEPTIONS` 编译，解析错误走 `xml_parse_result`；
+- 解析前拒绝 `<!DOCTYPE`/`<!ENTITY`，限制输入大小；解析后限制深度/节点数/属性长度；
+- 使用 `parse_default | parse_ws_pcdata`，保留纯空白文本节点；
+- 序列化用 `format_raw | format_no_declaration`；输出字节会变化，需更新 golden。
+
+策略：
+
+- 未知元素：删除元素及其子树，**继续处理兄弟节点**，不让整份 SVG 失败；
+- 未知/危险属性：删除属性，保留元素；
+- `xlink:href`：只允许 `#fragment`；拒绝 `javascript:`、`http(s):`、`file:`；
+  `data:` 与 `foreignObject` 是否允许，先用 Mermaid fixtures 确认后再定；
+- `style`：只允许排版相关声明（至少保留 MathJax 的 `vertical-align`），
+  拒绝 `url()`、`@import`、`expression`；
+- 禁止 `script`、事件属性、SMIL 动画；丢弃注释/PI；
+- 清理后仍保持尺寸、颜色、文本与 process/thread parity。
+
+丢弃记录（已确认）：
+
+- 宿主未配置 `LogCallback` 时静默；
+- 配置后，每次渲染最多输出一行聚合计数，例如：
+  `svg policy: dropped 3 elements, 1 attribute, 2 unsafe URLs`
+- 不记录元素名、属性值、SVG 内容或用户文本；没有丢弃时不输出；
+- 计数保持简单，不增加逐节点或逐属性日志。
+
+验收：
 
 - 解析失败、超限、深层嵌套、实体/DOCTYPE、外部引用都有确定行为；
-- 保留 MathJax 根 `style` 中影响排版的属性（例如 `vertical-align`），
-  不采用“一律剥 style”的粗暴策略；
-- SVG 输出仍通过现有 fixtures 与 process/thread parity；
-- 光栅化对比无明显回归；
+- 对抗语料与回归测试入库；
+- 现有 fixtures、光栅对比与 parity 通过；
 - 不把“白名单”宣传成完整沙箱。
 
 ### R3 分发与接入
@@ -139,14 +192,17 @@
 
 ### R5 平台
 
-- Android：先最小 NDK 可执行程序，再 Qt for Android；不先做完整 App；
+- Android：先最小 NDK 可执行程序，再外部 Qt for Android 控件；不先做完整 App；
 - 字体、APK 体积、冷启动、内存是验收项；
-- Windows 进程运行时需要独立实现（CreateProcess + 管道 + Job Object），
-  不假定 POSIX 代码可移植。
+- 目标形态是 thread-only：Windows/macOS 不再需要库内进程宿主；
+- 需要硬隔离的宿主按“方式 A”在独立进程中运行整个 `Renderer`，由宿主定义 IPC；
+- 若未来重新引入内置 process，再评估 `reproc`/`libuv`/`Boost.Process`；
+  `QProcess` 只适合 Qt 宿主，不作为核心依赖。
 
 ### R6 文档与示例
 
-- 控件完成后补 README 演示图与 `examples/qt-widget`；
+- RenderLoom 侧补最小 C++ 宿主示例；外部控件示例由 `rich-text-render` 维护；
+- 外部控件完成后，再补 README 演示图与对比数据；
 - 对比 mermaid-cli 时只写可复现的冷启动、体积、内存数据；
 - 示例要能独立构建，不依赖本机路径或私有资源。
 
@@ -154,10 +210,10 @@
 
 | 门 | 条件 | 不满足时 |
 |---|---|---|
-| 进入 R3 分发 | R1 控件能在独立工程中构建并使用 | 继续打磨控件，不发布 SDK |
+| 进入 R3 分发 | R1 使能完成，且外部 M0/M1 有验证记录 | 继续完善使能与外部验证，不发布 SDK |
 | 进入 C ABI | 出现 Qt 之外的真实消费者或明确需求 | 暂缓 |
 | 进入字节码 | 测量显示解析占冷启动显著比例，且 Android 是目标 | 保持源码加载 |
-| 进入完整 Android App | 最小 NDK 验证通过，Qt Android 工具链就绪 | 只保留 NDK 证据 |
+| 进入完整 Android App | 最小 NDK 验证通过，外部 Qt Android 工具链就绪 | 只保留 NDK 证据 |
 | 宣称 SVG 安全 | R2 白名单与对抗测试完成 | 保持“兼容层，不是安全白名单”的表述 |
 
 ## 5. 暂缓与非目标
@@ -169,7 +225,30 @@
 - 远程渲染服务；
 - 以 RenderLoom 独立获取广泛外部采用为目标。
 
-## 6. 文档分工
+## 6. 已确认方向：thread-only（待实施）
+
+已确认的架构方向：
+
+- 删除内置 `ProcessRuntime`/`ProcessEngine`，库只提供 thread runtime；
+- 需要硬隔离的宿主采用 **方式 A**：在独立进程中运行整个 `Renderer`，
+  由宿主定义 IPC 与 worker 生命周期；库不提供 NDJSON；
+- `RuntimeEnv` 在过渡期保留为注入点，待外部消费者验证后再决定是否折叠；
+- 线程内 JSON 桥接保留；删除的是 qjs 子进程、`*-worker.mjs` 与 NDJSON 线协议。
+
+前提与顺序：
+
+- R1 使能与 R2 白名单先完成；
+- 从当前 process/thread parity 导出线程 golden SVG，替代 parity oracle；
+- 确认没有真实宿主需要库内 process 隔离；
+- 文档给出一份“宿主 worker 进程”模式说明/示例，但不把进程管理收回库内。
+
+边界：
+
+- QuickJS-ng 提供的是内存/栈上限与可中断执行，不是崩溃隔离；
+  原生崩溃、硬取消和 OS 级资源限制只能靠宿主进程边界；
+- R2 仍需完成：进程隔离不等于 SVG 策略，原生 raster 也会解析 SVG。
+
+## 7. 文档分工
 
 | 文档 | 回答的问题 |
 |---|---|

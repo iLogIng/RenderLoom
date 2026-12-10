@@ -1,7 +1,8 @@
 # 渲染 worker 线协议
 
 - 版本：v1
-- 状态：Spike 实现
+- 状态：Spike 实现；NDJSON 仅服务 `runtime-process`。已确认 thread-only 后删除
+  该线协议；线程内 JSON envelope 作为内部桥接保留
 - 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`../src/core/WorkerProtocol.cpp`](../src/core/WorkerProtocol.cpp)
 
 ## 1. 范围

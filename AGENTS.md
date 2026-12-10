@@ -115,7 +115,8 @@
 7. 同一 fixtures 在 process 与 thread 运行时输出应对齐；差异必须有文档解释。
 8. SVG 清洗是 QtSvg/嵌入兼容层，不是完整安全白名单；不得宣称完整沙箱。
 9. 库不读环境变量、不读配置文件、不写用户目录；路径和资源由宿主注入。
-10. 线程运行时是移动端可行路径；桌面默认保留进程运行时作为隔离后端。
+10. 线程运行时是默认路径；内置 process runtime 计划在 R1/R2 后删除，
+    需要硬隔离的宿主在独立进程中运行整个 Renderer。
 11. renderer-js 由 bundle 承担，不新增按引擎划分的 C++ 类。
 12. 后处理与执行宿主分离：规范化/光栅化不进入 `RuntimeEnv`。
 
@@ -249,7 +250,7 @@ clangd --check=include/renderloom/Renderer.hpp
 ## 十四、当前缺口
 
 - Android NDK/JNI 证据缺失。
-- 进程运行时仅 POSIX。
+- 进程运行时仅 POSIX；已计划在 R1/R2 后随 thread-only 删除。
 - 没有 install/export 和 `find_package(RenderLoom)`。
 - 线程运行时无崩溃隔离。
 - 没有缓存、背压、空闲 worker 退出。

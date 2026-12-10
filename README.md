@@ -9,6 +9,8 @@ RenderLoom 是渲染内核，不是聊天客户端的一部分。它不知道会
 - 状态：spike 实现 + 接口化重构；桌面 Linux 已验证，Android 证据缺失，见
   [`docs/STATUS.md`](docs/STATUS.md) 与 [`spikes/report.md`](spikes/report.md)。
 - 版本：0.1.0（API 未冻结）。
+- 方向：thread-only + 宿主进程隔离（R1/R2 后实施）；当前仍保留 process 组件，
+  见 [`docs/ROADMAP.md`](docs/ROADMAP.md) §6。
 - 命名：RenderLoom（`renderloom` 命名空间、`RenderLoom` CMake package）。
 
 ## 设计纪律

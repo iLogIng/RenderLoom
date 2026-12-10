@@ -18,6 +18,10 @@
 - CMake 已拆为 `core` / `runtime-thread` / `runtime-process` / `raster-lunasvg` /
   `raster-qtsvg` 组件；
 - Android 证据缺失（本机没有 NDK），因此“移动端不依赖 QProcess”仍是待验证项。
+- Qt 控件（`MarkdownPreviewWidget`）属于 `rich-text-render` 的外部消费者；本仓库只提供
+  thread runtime、字体/换行、install/export 与 bundle 注入，不实现 Qt/Markdown 层。
+- 当前仍同时提供 thread 与 process；**已确认的未来方向是 thread-only**：R1/R2 后删除
+  内置 process，硬隔离由宿主在独立进程中运行整个 `Renderer` 负责（见 ROADMAP §6）。
 
 ## 2. 已完成
 
@@ -57,7 +61,8 @@
 ### P0（继续产品化前）
 
 - **Android 无证据**：未安装 NDK，未验证 QuickJS-ng 交叉编译、JNI、资产加载、无 fork 运行。
-- **进程运行时仅 POSIX**：Windows 需要新的执行宿主。
+- **进程运行时仅 POSIX**：当前仍存在；已计划在 R1/R2 后随 thread-only 删除，
+  不再补 Windows process 宿主。
 - **SVG 清洗不是安全白名单**：只移除脚本、事件属性与 `javascript:`。
 - **线程运行时无崩溃隔离**：QuickJS C 代码或 bundle 原生崩溃会杀死宿主。
 - **没有 install/export**：没有 `find_package(RenderLoom)` 与安装包规则。
@@ -81,9 +86,11 @@
 
 优先级、里程碑与验收见 [`ROADMAP.md`](ROADMAP.md)；以下为摘要。
 
-1. 在具备 NDK 的环境执行 Android 证明（交叉编译 `libqjs.a`、JNI、资产 bundle、线程渲染）；
-2. 补 install/export 与 `find_package(RenderLoom)`；
-3. 评估 Windows 执行宿主（CreateProcess + 管道 + Job Object）；
-4. 可选缓存接口与 single-flight；
-5. 空闲 worker 退出与进程池复用；
-6. 完整 SVG 白名单与对抗语料。
+1. R2：以 `third_party/pugixml` 做 DOM 解析与白名单；未知元素删除并继续；
+2. R1 使能：补 install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
+   外部 Qt 控件在 `rich-text-render` 中验证，不在本仓库实现；
+3. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
+4. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
+5. 可选缓存接口、空闲 worker 退出与进程池复用；
+6. R1/R2 后执行 thread-only 减法：删除 process/NDJSON/qjs worker；用线程 golden
+   替代 process/thread parity；隔离由宿主 worker 进程负责。

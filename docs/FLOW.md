@@ -1,8 +1,10 @@
 # FLOW：数据流、过程流与失败路径
 
-- Status: Active
-- Date: 2026-12-09
+- Status: Active（描述当前实现）
+- Date: 2026-12-10
 - Scope: RenderLoom 的装配、提交、执行、后处理、取消、超时、崩溃恢复与关闭顺序
+- 方向：已确认 thread-only（见 `docs/ROADMAP.md` §6）；删除 process 后，本文的
+  process 流程章节需同步移除，thread 流程保留
 - Related: `docs/Interface/`、`docs/Implement/`、`docs/PROTOCOL.md`、`docs/ARCHITECTURE.md`、`DESIGN.md`、`docs/STATUS.md`
 
 > 本文件是 RenderLoom 的数据与过程图表化描述。它把接口契约、后端实现、线协议与

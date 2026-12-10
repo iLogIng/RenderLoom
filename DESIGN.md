@@ -354,6 +354,11 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 | 错误通道 | 错误码 | 异常跨 ABI：不稳定且宿主难以统一处理 |
 | 协议 | 内部 v1 | 公共协议：在 API 冻结前承诺过重 |
 
+> 2026-12-10 后续方向（已确认，待实施）：删除内置 process runtime，改为 thread-only；
+> 需要硬隔离的宿主在独立进程中运行整个 `Renderer`，由宿主定义 IPC。表中的
+> “桌面默认 process”、`runtime-process` 组件和 NDJSON v1 描述的是当前实现；
+> R1/R2 验证后再更新本文与实现。
+
 ## 17. 开放问题
 
 - Android NDK/JNI 构建、资产加载与 `isolatedProcess` 是否需要；
@@ -396,7 +401,7 @@ docs/Implement/            后端实现说明
 缺口：
 
 - Android NDK/JNI 证据缺失；
-- 进程运行时仅 POSIX；
+- 进程运行时仅 POSIX（计划随 thread-only 删除）；
 - 没有 install/export 与 `find_package(RenderLoom)`；
 - 线程运行时无崩溃隔离；
 - 没有缓存、背压、空闲 worker 退出；
