@@ -84,13 +84,14 @@
 
 ## 5. 下一步
 
-优先级、里程碑与验收见 [`ROADMAP.md`](ROADMAP.md)；以下为摘要。
+当前优先级、里程碑与验收见 [`ROADMAP.md`](ROADMAP.md)；
+thread-only 的改动面、测试策略与实施顺序见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 
-1. R2：以 `third_party/pugixml` 做 DOM 解析与白名单；未知元素删除并继续；
-2. R1 使能：补 install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
-   外部 Qt 控件在 `rich-text-render` 中验证，不在本仓库实现；
-3. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
-4. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
-5. 可选缓存接口、空闲 worker 退出与进程池复用；
-6. R1/R2 后执行 thread-only 减法：删除 process/NDJSON/qjs worker；用线程 golden
-   替代 process/thread parity；隔离由宿主 worker 进程负责。
+1. **thread-only 重构**（当前阶段）：先补 thread golden 与故障测试，再删除
+   process/NDJSON/qjs worker；保留 `RuntimeEnv`；
+2. R1 使能：install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
+   外部 Qt 控件在 `rich-text-render` 中验证；
+3. R2：以 `third_party/pugixml` 做 DOM 解析与白名单；未知元素删除并继续；
+4. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
+5. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
+6. 可选缓存接口、空闲 worker 退出与进程池复用。

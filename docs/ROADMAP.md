@@ -3,7 +3,7 @@
 - Status: Draft
 - Date: 2026-12-10
 - Scope: 计划中的工程方向、里程碑、验收与决策门；不定义接口行为
-- Related: `DESIGN.md`、`docs/STATUS.md`、`docs/Interface/`、`docs/Implement/`、`docs/FLOW.md`
+- Related: `DESIGN.md`、`docs/STATUS.md`、`docs/THREAD_ONLY_REFACTOR.md`、`docs/Interface/`、`docs/Implement/`、`docs/FLOW.md`
 
 > 本文件回答“接下来做什么、为什么、做到什么程度算完成”。
 > 当前事实与缺口以 `docs/STATUS.md` 为准，设计取舍以 `DESIGN.md` 为准，
@@ -225,28 +225,25 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - 远程渲染服务；
 - 以 RenderLoom 独立获取广泛外部采用为目标。
 
-## 6. 已确认方向：thread-only（待实施）
+## 6. 当前阶段：thread-only 重构
 
-已确认的架构方向：
+已确认方向（未开始实施）：
 
-- 删除内置 `ProcessRuntime`/`ProcessEngine`，库只提供 thread runtime；
-- 需要硬隔离的宿主采用 **方式 A**：在独立进程中运行整个 `Renderer`，
-  由宿主定义 IPC 与 worker 生命周期；库不提供 NDJSON；
-- `RuntimeEnv` 在过渡期保留为注入点，待外部消费者验证后再决定是否折叠；
-- 线程内 JSON 桥接保留；删除的是 qjs 子进程、`*-worker.mjs` 与 NDJSON 线协议。
+- 仓库内只保留 thread runtime；保留公开 `RuntimeEnv`，删除内置 process 实现；
+- 需要硬隔离的宿主在独立进程中运行整个 `Renderer`，由宿主定义 IPC；
+- 删除 qjs 子进程、`runtime-process`、`*-worker.mjs` 与 NDJSON 线协议；
+- 用 thread golden SVG 替代 process/thread parity。
 
-前提与顺序：
+详细改动面、测试策略、风险与 T0–T3 实施顺序见
+[`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 
-- R1 使能与 R2 白名单先完成；
-- 从当前 process/thread parity 导出线程 golden SVG，替代 parity oracle；
-- 确认没有真实宿主需要库内 process 隔离；
-- 文档给出一份“宿主 worker 进程”模式说明/示例，但不把进程管理收回库内。
+分支约定：
 
-边界：
+- `master`：thread-only 重构目标分支；
+- `archive/process-runtime`：双运行时快照，只备份、不合并、不提交；
+  重构稳定并完成验证后删除。
 
-- QuickJS-ng 提供的是内存/栈上限与可中断执行，不是崩溃隔离；
-  原生崩溃、硬取消和 OS 级资源限制只能靠宿主进程边界；
-- R2 仍需完成：进程隔离不等于 SVG 策略，原生 raster 也会解析 SVG。
+R1/R2 在 thread-only 验收通过前暂缓。
 
 ## 7. 文档分工
 

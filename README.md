@@ -66,6 +66,7 @@ docs/Interface/           接口契约
 docs/Implement/           后端实现说明
 docs/FLOW.md              运行顺序、状态机与失败路径
 docs/ROADMAP.md           后续工程方向、里程碑与验收
+docs/THREAD_ONLY_REFACTOR.md  thread-only 重构记录、风险与实施顺序
 spikes/report.md          spike 结论与测量
 ```
 

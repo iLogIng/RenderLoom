@@ -10,6 +10,7 @@
 - 版本：0.1.0，spike 实现与接口化重构阶段；API 未冻结。
 - 桌面 Linux 已有构建、测试与基准证据；Android 证据缺失；Windows 进程运行时未实现。
 - RenderLoom 不是 locvas、SoulsEngine 或任何聊天客户端的一部分。
+- 当前重点：thread-only 重构（见 `docs/THREAD_ONLY_REFACTOR.md`）；R1/R2 暂缓。
 - 允许为了接口纪律重构，但不允许无说明地改变公开契约。
 
 ## 一、文档权威与变更流程
@@ -25,8 +26,9 @@
 5. `docs/FLOW.md`：运行顺序、状态机与失败路径；解释性，不定义字段；
 6. `docs/STATUS.md`、`spikes/report.md`：当前状态、缺口与测量；
 7. `docs/ROADMAP.md`：计划、优先级与验收；不定义接口行为；
-8. `README.md`：使用入口；不定义契约；
-9. 本文件：协作与操作规则，不定义产品行为。
+8. `docs/THREAD_ONLY_REFACTOR.md`：阶段性重构记录、风险与实施顺序；
+9. `README.md`：使用入口；不定义契约；
+10. 本文件：协作与操作规则，不定义产品行为。
 
 ### 接口变更流程
 
