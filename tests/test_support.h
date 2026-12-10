@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <string_view>
 
 inline int g_testFailures = 0;
 
@@ -46,6 +47,25 @@ inline int testResult(const char* name)
     }
     std::printf("%s: %d failure(s)\n", name, g_testFailures);
     return 1;
+}
+
+inline double svgRootHeight(const std::string& svg)
+{
+    constexpr std::string_view marker = "height=\"";
+    const std::size_t start = svg.find(marker);
+    if (start == std::string::npos) {
+        return 0.0;
+    }
+    const std::size_t valueStart = start + marker.size();
+    const std::size_t end = svg.find('"', valueStart);
+    if (end == std::string::npos) {
+        return 0.0;
+    }
+    try {
+        return std::stod(svg.substr(valueStart, end - valueStart));
+    } catch (...) {
+        return 0.0;
+    }
 }
 
 inline bool fileExists(const std::string& path)

@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -97,6 +99,28 @@ bool addLunaSvgFontFromFile(std::string_view family,
     const std::string familyText(family);
     const std::string pathText(path);
     return lunasvg_add_font_face_from_file(familyText.c_str(), bold, italic, pathText.c_str());
+}
+
+bool addLunaSvgFontFromData(std::string_view family,
+                            bool bold,
+                            bool italic,
+                            std::string_view data)
+{
+    if (data.empty()) {
+        return false;
+    }
+
+    const std::string familyText(family);
+    auto* buffer = new std::uint8_t[data.size()];
+    std::memcpy(buffer, data.data(), data.size());
+
+    const bool added = lunasvg_add_font_face_from_data(
+        familyText.c_str(), bold, italic, buffer, data.size(),
+        [](void* pointer) { delete[] static_cast<std::uint8_t*>(pointer); }, nullptr);
+    if (!added) {
+        delete[] buffer;
+    }
+    return added;
 }
 
 } // namespace renderloom

@@ -104,3 +104,14 @@ export function allowedThemeVariables(params, allowed, maxVariables = MAX_THEME_
   }
   return output;
 }
+
+export function optionalBoolean(params, name, fallback = false) {
+  const value = params[name];
+  if (value === undefined) {
+    return fallback;
+  }
+  if (typeof value !== 'boolean') {
+    throw new RenderError(ErrorCode.invalidRequest, `params.${name} must be a boolean`);
+  }
+  return value;
+}

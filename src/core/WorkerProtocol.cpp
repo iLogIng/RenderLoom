@@ -45,6 +45,9 @@ std::string encodeRequest(unsigned long long id, const RenderRequest& request)
 
     if (request.kind == Kind::math) {
         params["display"] = request.display;
+        if (request.wrapTopLevelLineBreaks) {
+            params["wrapTopLevelLineBreaks"] = true;
+        }
     } else {
         const auto theme = themeObject(request.mermaidTheme);
         params["theme"] = theme.at("name");

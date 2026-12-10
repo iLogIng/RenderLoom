@@ -63,6 +63,17 @@ std::unique_ptr<Renderer> createRenderer(RendererConfig, std::string* errorMessa
 - `renderSync` 是非虚便利方法：内部 `submit` + 条件变量；禁止在回调内调用。
 - `stats` 计数器在回调投递后更新；`workerStarts`/`workerRestarts` 汇总两个 runtime。
 
+## 请求选项
+
+| 字段 | 语义 |
+|---|---|
+| `display` | MathJax 使用独立公式或行内公式；Mermaid 忽略 |
+| `wrapTopLevelLineBreaks` | 仅 MathJax display 模式。为 true 时，若源码没有顶层环境且存在顶层 `\\` 或 `\newline`，JS bundle 会包一层 `gathered`（存在顶层 `&` 时用 `aligned`）；默认 false，不改变 LaTeX 语义 |
+
+`wrapTopLevelLineBreaks` 是容错选项，不是 Markdown 解析：实际换行仍由 MathJax 环境
+决定；源码中已有 `\begin{...}`、行内公式、嵌套在 `\text{}`/矩阵中的 `\\`、
+以及顶层带 `\tag`/`\notag`/`\nonumber` 的编号公式都不会被改写。
+
 ## Limits
 
 `RenderRequest::limits` 的当前语义：

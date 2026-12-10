@@ -90,6 +90,7 @@ MathJax 参数：
 |---|---|---|---|
 | `source` | string | 是 | TeX 源码 |
 | `display` | boolean | 否 | 独立公式/行内公式，默认 true |
+| `wrapTopLevelLineBreaks` | boolean | 否 | display 模式下把顶层 `\\`/`\newline` 包进多行环境；默认 false。仅当为 true 时发送 |
 
 Mermaid 参数：
 

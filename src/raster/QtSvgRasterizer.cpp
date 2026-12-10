@@ -1,7 +1,10 @@
 #include "renderloom/QtSvgRaster.hpp"
 
+#include <QByteArray>
+#include <QFontDatabase>
 #include <QImage>
 #include <QPainter>
+#include <QString>
 #include <QSvgRenderer>
 
 #include <algorithm>
@@ -78,6 +81,24 @@ public:
 std::unique_ptr<SvgRasterizer> createQtSvgRasterizer()
 {
     return std::make_unique<QtSvgRasterizer>();
+}
+
+bool addQtSvgFontFromFile(std::string_view path)
+{
+    if (path.empty()) {
+        return false;
+    }
+    const QString fileName = QString::fromUtf8(path.data(), static_cast<int>(path.size()));
+    return QFontDatabase::addApplicationFont(fileName) >= 0;
+}
+
+bool addQtSvgFontFromData(std::string_view data)
+{
+    if (data.empty()) {
+        return false;
+    }
+    const QByteArray bytes(data.data(), static_cast<int>(data.size()));
+    return QFontDatabase::addApplicationFontFromData(bytes) >= 0;
 }
 
 } // namespace renderloom

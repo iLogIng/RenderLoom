@@ -4,7 +4,7 @@
 
 import { renderMath } from './mathjax-core.mjs';
 import { ErrorCode, RenderError } from './errors.mjs';
-import { optionalDisplay, requireSource } from './validate.mjs';
+import { optionalBoolean, optionalDisplay, requireSource } from './validate.mjs';
 import { MATHJAX_VERSION } from './versions.mjs';
 
 const MJX_ERROR_ATTRIBUTE = /data-mjx-error="([^"]*)"/;
@@ -37,10 +37,13 @@ export function createMathjaxRenderer() {
     render(params) {
       const source = requireSource(params);
       const display = optionalDisplay(params);
+      const wrapTopLevelLineBreaks = optionalBoolean(
+        params, 'wrapTopLevelLineBreaks', false,
+      );
 
       let svg;
       try {
-        svg = renderMath(source, display);
+        svg = renderMath(source, display, { wrapTopLevelLineBreaks });
       } catch (error) {
         const message = error && error.message ? error.message : String(error);
         throw new RenderError(ErrorCode.renderFailed, message, false);

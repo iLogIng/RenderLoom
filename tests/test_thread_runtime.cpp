@@ -94,6 +94,52 @@ void testPerRequestOutputLimit()
     renderer->shutdown();
 }
 
+void testWrapTopLevelLineBreaks()
+{
+    std::string error;
+    auto renderer = makeThreadRenderer({}, nullptr, &error);
+    CHECK(renderer != nullptr);
+    if (!renderer) {
+        return;
+    }
+
+    RenderRequest plain = mathRequest("a = 1 \\\\ b = 2");
+    const auto plainResult = renderer->renderSync(plain);
+    CHECK_MSG(plainResult.ok, plainResult.error.message);
+
+    RenderRequest wrapped = plain;
+    wrapped.wrapTopLevelLineBreaks = true;
+    const auto wrappedResult = renderer->renderSync(wrapped);
+    CHECK_MSG(wrappedResult.ok, wrappedResult.error.message);
+
+    if (plainResult.ok && wrappedResult.ok) {
+        CHECK(wrappedResult.svg != plainResult.svg);
+        CHECK(svgRootHeight(wrappedResult.svg) > svgRootHeight(plainResult.svg) * 1.5);
+    }
+
+    RenderRequest comment = mathRequest("a = 1 \\\\ b = 2 % trailing");
+    comment.wrapTopLevelLineBreaks = true;
+    const auto commentResult = renderer->renderSync(comment);
+    CHECK_MSG(commentResult.ok, commentResult.error.message);
+
+    RenderRequest tagged = mathRequest("a = 1 \\\\ b = 2 \\tag{1}");
+    tagged.wrapTopLevelLineBreaks = true;
+    const auto taggedResult = renderer->renderSync(tagged);
+    CHECK_MSG(taggedResult.ok, taggedResult.error.message);
+
+    const auto inlinePlain = renderer->renderSync(
+        mathRequest("a = 1 \\\\ b = 2", false));
+    RenderRequest inlineWrapped = mathRequest("a = 1 \\\\ b = 2", false);
+    inlineWrapped.wrapTopLevelLineBreaks = true;
+    const auto inlineWrappedResult = renderer->renderSync(inlineWrapped);
+    if (inlinePlain.ok && inlineWrappedResult.ok) {
+        // SVG ids are allocated per conversion, so compare geometry rather than
+        // bytes; the wrapper must not apply to inline math.
+        CHECK(svgRootHeight(inlineWrappedResult.svg) == svgRootHeight(inlinePlain.svg));
+    }
+    renderer->shutdown();
+}
+
 void testTimeoutAndRecovery()
 {
     std::string error;
@@ -242,6 +288,7 @@ int main()
     testMathRender();
     testMermaidRender();
     testCapabilities();
+    testWrapTopLevelLineBreaks();
     testPerRequestOutputLimit();
     testTimeoutAndRecovery();
     testMemoryLimit();

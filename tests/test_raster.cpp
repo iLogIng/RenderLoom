@@ -11,6 +11,7 @@
 #endif
 
 #include <string>
+#include <string_view>
 
 using namespace renderloom;
 using namespace testsupport;
@@ -115,6 +116,16 @@ int main(int argc, char** argv)
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
     QGuiApplication application(argc, argv);
+#endif
+
+#if defined(RENDERLOOM_TEST_HAS_LUNASVG)
+    CHECK(!addLunaSvgFontFromFile("", false, false, "/nonexistent/renderloom-font.ttf"));
+    CHECK(!addLunaSvgFontFromData("", false, false, std::string_view{}));
+    CHECK(!addLunaSvgFontFromData("", false, false, "not a font"));
+#endif
+#if defined(RENDERLOOM_TEST_HAS_QT)
+    CHECK(!addQtSvgFontFromFile("/nonexistent/renderloom-font.ttf"));
+    CHECK(!addQtSvgFontFromData(std::string_view{}));
 #endif
 
     bool any = false;

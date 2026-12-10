@@ -75,6 +75,7 @@ struct Options {
     std::string sourceFile;
     std::string kindName = "math";
     bool display = true;
+    bool wrapLineBreaks = false;
     std::string theme = "default";
     std::map<std::string, std::string> themeVars;
     std::string foreground = "#000000";
@@ -95,6 +96,7 @@ struct Options {
     int width = 0;
     int height = 0;
     std::string background = "00000000";
+    std::vector<std::string> fonts;
 
     std::string input;
     std::string fixturesDir;
@@ -119,6 +121,8 @@ Request:
   --source TEXT                source text (default: read stdin)
   --file PATH                  read source from a file
   --inline                     render display math as inline math
+  --wrap-linebreaks            wrap top-level \\ and \newline in display math
+                               in gathered/aligned so MathJax breaks lines
 
 Runtime:
   --runtime process|thread     worker backend (default: process)
@@ -142,6 +146,8 @@ Raster:
   --scale N                    raster scale (default: 1)
   --width N --height N         explicit bitmap size
   --background RRGGBBAA        bitmap background (default: 00000000)
+  --font PATH                  register a fallback font for the selected raster
+                               backend (repeatable; LunaSVG needs TTF/OTF)
 
 Batch and benchmark:
   --input FILE                 JSONL requests: {"id","kind","source",...}
@@ -498,6 +504,47 @@ bool assemble(const Options& options, Assembly* assembly, std::string* error)
     return false;
 }
 
+bool registerFallbackFonts(const Options& options, std::string* error)
+{
+    if (options.fonts.empty()) {
+        return true;
+    }
+    if (options.raster.empty()) {
+        *error = "--font requires --raster lunasvg or --raster qtsvg";
+        return false;
+    }
+
+    for (const std::string& path : options.fonts) {
+        (void)path;
+        if (options.raster == "lunasvg") {
+#if defined(RENDERLOOM_CLI_HAS_LUNASVG)
+            if (!renderloom::addLunaSvgFontFromFile("", false, false, path)) {
+                *error = "cannot register fallback font with LunaSVG (TTF/OTF required): "
+                         + path;
+                return false;
+            }
+#else
+            *error = "this build has no LunaSVG adapter";
+            return false;
+#endif
+        } else if (options.raster == "qtsvg") {
+#if defined(RENDERLOOM_CLI_HAS_QT)
+            if (!renderloom::addQtSvgFontFromFile(path)) {
+                *error = "cannot register fallback font with Qt: " + path;
+                return false;
+            }
+#else
+            *error = "this build has no QtSvg adapter";
+            return false;
+#endif
+        } else {
+            *error = "unknown raster backend: " + options.raster;
+            return false;
+        }
+    }
+    return true;
+}
+
 std::unique_ptr<renderloom::Renderer> createConfiguredRenderer(const Options& options,
                                                                Assembly* assembly,
                                                                std::string* error)
@@ -522,6 +569,7 @@ RenderRequest buildRequest(const Options& options, std::string source, bool* ok)
     request.kind = options.kind;
     request.source = std::move(source);
     request.display = options.display;
+    request.wrapTopLevelLineBreaks = options.wrapLineBreaks;
     request.theme.foreground = options.foreground;
     if (options.timeoutMs > 0) {
         request.limits.timeout = std::chrono::milliseconds(options.timeoutMs);
@@ -641,6 +689,8 @@ bool readBatchEntries(const Options& options,
         }
         request.source = message.value("source", "");
         request.display = message.value("display", true);
+        request.wrapTopLevelLineBreaks
+            = message.value("wrapTopLevelLineBreaks", options.wrapLineBreaks);
         request.theme.foreground = message.value("foreground", std::string("#000000"));
         if (message.contains("theme")) {
             request.mermaidTheme.name = message.value("theme", std::string("default"));
@@ -813,6 +863,7 @@ int runBench(const Options& options)
         request.kind = options.kind;
         request.source = sources[static_cast<std::size_t>(i) % sources.size()];
         request.display = options.display;
+        request.wrapTopLevelLineBreaks = options.wrapLineBreaks;
         request.theme.foreground = options.foreground;
         if (options.kind == Kind::mermaid) {
             request.mermaidTheme.name = options.theme;
@@ -945,6 +996,8 @@ std::optional<Options> parseArguments(int argc, char** argv, int* exitCode)
             options.sourceFile = next("--file");
         } else if (argument == "--inline") {
             options.display = false;
+        } else if (argument == "--wrap-linebreaks") {
+            options.wrapLineBreaks = true;
         } else if (argument == "--runtime") {
             options.runtime = next("--runtime");
         } else if (argument == "--qjs") {
@@ -986,6 +1039,8 @@ std::optional<Options> parseArguments(int argc, char** argv, int* exitCode)
             options.height = std::stoi(next("--height"));
         } else if (argument == "--background") {
             options.background = next("--background");
+        } else if (argument == "--font") {
+            options.fonts.push_back(next("--font"));
         } else if (argument == "--input") {
             options.input = next("--input");
         } else if (argument == "--fixtures") {
@@ -1041,6 +1096,12 @@ int main(int argc, char** argv)
         qtApplication = std::make_unique<QGuiApplication>(argc, argv);
     }
 #endif
+
+    std::string fontError;
+    if (!registerFallbackFonts(*options, &fontError)) {
+        std::cerr << fontError << "\n";
+        return kExitFailure;
+    }
 
     try {
         if (options->command == "render") {

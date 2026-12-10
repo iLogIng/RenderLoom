@@ -108,6 +108,18 @@ build/dev/renderloom render --kind math --source 'E = mc^2'
 # Mermaid + 进程运行时
 build/dev/renderloom render --kind mermaid --runtime process --file diagram.mmd
 
+# 注册 fallback 字体（LunaSVG 需要 TTF/OTF）并渲染中文公式
+build/dev/renderloom render --kind math \
+    --file formula.tex \
+    --raster lunasvg \
+    --font /path/DroidSansFallbackFull.ttf \
+    --png out.png
+
+# 允许顶层 \\ 换行（AI 常见输入；默认仍保持 LaTeX 语义）
+build/dev/renderloom render --kind math \
+    --wrap-linebreaks \
+    --file formula.tex
+
 # 线程运行时 + LunaSVG 位图
 build/dev/renderloom render --kind mermaid \
     --runtime thread \
@@ -139,6 +151,11 @@ build/dev/renderloom bench --kind math --count 300 --workers 4
 
 `--file` 读取的是原始渲染源码（TeX 或 Mermaid），不做 Markdown 解析；
 从 Markdown 中提取公式或图块属于宿主职责。
+
+`--font` 注册进程级 fallback 字体：LunaSVG 接受 TTF/OTF（显式传空 family 即
+fallback），QtSvg 通过 `QFontDatabase` 注册。库不内置 CJK 字体；没有可用字体时
+`\\text{}` 中的中文仍会显示方框。`--wrap-linebreaks` 只影响 display 模式，
+把顶层 `\\`/`\newline` 包进多行环境。
 
 CLI 不把构建机路径编译进二进制：`--qjs`/`--bundle-dir` 未提供时依次检查
 `RENDERLOOM_QJS`/`RENDERLOOM_BUNDLE_DIR`、可执行文件旁的构建树布局、`PATH`。

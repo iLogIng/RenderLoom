@@ -1,7 +1,7 @@
 # 状态
 
 - 版本：0.1.0（spike + 接口化重构，API 未冻结）
-- 日期：2026-12-08
+- 日期：2026-12-10
 - 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/README.md`](Interface/README.md)、[`Implement/README.md`](Implement/README.md)、[`../spikes/report.md`](../spikes/report.md)
 
 ## 1. 结论
@@ -32,6 +32,7 @@
 | 接口化 | 抽象接口 + 工厂 + 显式注入、`JobHandle`、组件拆分、文档分层 | `docs/Interface`、`docs/Implement` |
 | CLI | `render` / `batch` / `bench`，headless Qt 回归 | `test_cli_headless_qt` |
 | 工具 | 依赖获取、bundle 构建、内存采样、CMake presets | `tools/`、`CMakePresets.json` |
+| 字体/换行 | LunaSVG/QtSvg 显式字体注册（文件/内存）；顶层 `\\`/`\newline` 容错选项 | `test_raster.cpp`、`test_process_runtime.cpp`、`test_thread_runtime.cpp` |
 
 测试：`ctest --preset dev` 7/7 通过（约 4 s）；`svg-only` 预设也能构建并通过可用用例。
 
@@ -66,7 +67,10 @@
 - worker 常驻，没有空闲退出；空闲时进程运行时会保留 qjs 子进程与内存。
 - 没有请求缓存或 single-flight；重复输入由宿主去重。
 - `submit` 队列满时只返回无效句柄，没有背压回调。
-- LunaSVG 文本依赖字体发现/注册；QtSvg 需要宿主 `QGuiApplication`。
+- LunaSVG 文本依赖显式字体注册；QtSvg 需要宿主 `QGuiApplication`。库不内置 CJK
+  字体，LunaSVG 的字体 API 不接受 `.ttc`。
+- `wrapTopLevelLineBreaks` 是容错选项，默认关闭；它不替代 Markdown 解析或规范
+  LaTeX 写作。
 - 请求级 `memoryBytes` 未生效；内存上限在 `RuntimeConfig` 启动时固定。
   `maxOutputBytes` 只能收紧 `RendererConfig` 的全局上限。
 - 回调抛异常会被吞掉并记录日志，没有错误回调。

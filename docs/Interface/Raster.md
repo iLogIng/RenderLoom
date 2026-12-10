@@ -21,6 +21,13 @@ public:
 
 std::unique_ptr<SvgRasterizer> createLunaSvgRasterizer();
 std::unique_ptr<SvgRasterizer> createQtSvgRasterizer();
+
+bool addLunaSvgFontFromFile(std::string_view family, bool bold, bool italic,
+                            std::string_view path);
+bool addLunaSvgFontFromData(std::string_view family, bool bold, bool italic,
+                            std::string_view data);
+bool addQtSvgFontFromFile(std::string_view path);
+bool addQtSvgFontFromData(std::string_view data);
 ```
 
 ## 契约
@@ -32,6 +39,18 @@ std::unique_ptr<SvgRasterizer> createQtSvgRasterizer();
 - 输出 `Bitmap` 为非预乘 RGBA8，`stride` 为每行字节数，允许行尾填充。
 - 失败返回 false 并填写 `error`，错误码使用 `raster_failed`。
 - rasterizer 不要求线程安全：`Renderer` 为每个后处理 worker 创建一个实例。
+
+## 字体
+
+- 字体注册是**进程级**的，必须在光栅化之前完成；同一进程内所有 rasterizer
+  共享已注册字体。
+- LunaSVG 不读取系统字体配置。`addLunaSvgFontFromFile/Data` 的 `family` 为空时
+  注册为 fallback，供缺失字形使用；非空时必须与 SVG 的 `font-family` 匹配。
+- LunaSVG 接受 TTF/OTF；TTC 集合不由该 API 支持。
+- QtSvg 使用 Qt 字体数据库；`addQtSvgFontFromFile/Data` 注册应用字体。
+  调用者必须已有 `QGuiApplication`。
+- 字体数据由库复制，调用返回后可以释放输入 buffer。
+- 库不内置 CJK 字体；字体是宿主部署资源。
 
 ## 工厂与装配
 
@@ -49,7 +68,7 @@ config.rasterizerFactory = [] {
 
 ## 后端要点
 
-- LunaSVG：纯 C++，动态库；文本依赖字体注册（`addLunaSvgFontFromFile`）或系统发现；
-  同一 SVG 的文本渲染结果可能随字体环境变化。
+- LunaSVG：纯 C++，动态库；不读取系统字体，文本必须由宿主显式注册
+  （`addLunaSvgFontFromFile/Data`）；同一 SVG 的文本渲染结果取决于已注册字体。
 - QtSvg：需要宿主已有 `QGuiApplication`；文本走 Qt 字体栈；Mermaid 文本密集图更快。
 - 两者对规范化后的 SVG 输出尺寸/颜色一致；差异集中在文本字体与排版。

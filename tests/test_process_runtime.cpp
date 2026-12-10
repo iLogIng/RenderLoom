@@ -118,6 +118,31 @@ void testPerRequestOutputLimit()
     renderer->shutdown();
 }
 
+void testWrapTopLevelLineBreaks()
+{
+    std::string error;
+    auto renderer = makeProcessRenderer({}, nullptr, &error);
+    CHECK(renderer != nullptr);
+    if (!renderer) {
+        return;
+    }
+
+    RenderRequest plain = mathRequest("a = 1 \\\\ b = 2");
+    const auto plainResult = renderer->renderSync(plain);
+    CHECK_MSG(plainResult.ok, plainResult.error.message);
+
+    RenderRequest wrapped = plain;
+    wrapped.wrapTopLevelLineBreaks = true;
+    const auto wrappedResult = renderer->renderSync(wrapped);
+    CHECK_MSG(wrappedResult.ok, wrappedResult.error.message);
+
+    if (plainResult.ok && wrappedResult.ok) {
+        CHECK(wrappedResult.svg != plainResult.svg);
+        CHECK(svgRootHeight(wrappedResult.svg) > svgRootHeight(plainResult.svg) * 1.5);
+    }
+    renderer->shutdown();
+}
+
 void testAsyncSubmit()
 {
     std::string error;
@@ -249,6 +274,7 @@ int main()
     testMermaidRender();
     testInvalidRequests();
     testAsyncSubmit();
+    testWrapTopLevelLineBreaks();
     testPerRequestOutputLimit();
     testTimeout();
     testCrash();

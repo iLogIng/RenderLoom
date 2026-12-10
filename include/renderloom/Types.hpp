@@ -94,6 +94,11 @@ struct RenderRequest {
     Theme theme;
     Limits limits;
     RasterOptions raster;
+    // Opt-in TeX tolerance: when true, display math with a top-level `\\` or
+    // `\newline` is wrapped in gathered/aligned so MathJax emits line breaks.
+    // Inline math and sources that already use an environment are unchanged.
+    // Ignored for Mermaid.
+    bool wrapTopLevelLineBreaks = false;
 };
 
 // Validates a request against the library contract (kind, source size, theme
