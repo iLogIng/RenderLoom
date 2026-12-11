@@ -1,7 +1,7 @@
 # THREAD_ONLY_REFACTOR：阶段性重构记录
 
-- Status: T2 completed（T3 待开始）
-- Date: 2026-12-10
+- Status: T3 completed（文档/测量；archive 删除待确认）
+- Date: 2026-12-11
 - Scope: 删除内置 process runtime，保留 `RuntimeEnv`，把硬隔离移到宿主进程
 - Related: [`ROADMAP.md`](ROADMAP.md)、[`STATUS.md`](STATUS.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`PROTOCOL.md`](PROTOCOL.md)
 
@@ -35,20 +35,19 @@
 - 不再生成 qjs worker bundle；
 - 文档明确“线程无崩溃隔离，隔离由宿主负责”。
 
-## 2. 当前基线
+## 2. 重构前基线（T1 前）
 
 截至本文件创建时：
 
 - `master` 已包含 font fallback、顶层换行容错和决策文档；
-- 代码仍同时提供 thread 与 process 两种运行时；
-- `ctest --preset dev` 为 7/7；
+- 代码曾同时提供 thread 与 process 两种运行时；
 - T0 已建立 13 个 thread golden 与线程故障用例；
-- T1 已删除 process 公开接口/实现、CLI/CMake/测试入口和 process worker JS；
 - 没有 install/export、CI、Android 证据；
 - R1（Qt 消费者）与 R2（SVG 策略）已延后，等待 thread-only 稳定。
 
 T1 删除的 process 实现曾是 Linux/POSIX 原生实现（fork/exec/pipe2、RLIMIT、
 进程组 kill、qjs + NDJSON）。它不是跨平台进程抽象，也不是 OS 沙箱。
+T1/T2/T3 的完成状态见本文末尾。
 
 ## 3. 分支与历史
 
@@ -137,8 +136,8 @@ Host process A (optional, outside the library)
 
 | Preset | Build type | Runtime | Raster | CLI | Tests |
 |---|---|---|---|---|---|
-| `dev` | RelWithDebInfo | thread + process（T1 前） | LunaSVG + QtSvg | ON | ON |
-| `release` | Release | thread + process（T1 前） | LunaSVG + QtSvg | ON | OFF |
+| `dev` | RelWithDebInfo | thread | LunaSVG + QtSvg | ON | ON |
+| `release` | Release | thread | LunaSVG + QtSvg | ON | OFF |
 | `svg-only` | RelWithDebInfo | thread | OFF | ON | ON |
 | `core-only` | RelWithDebInfo | OFF | OFF | OFF | ON（core only） |
 
@@ -146,7 +145,7 @@ Host process A (optional, outside the library)
 
 - 删除 `tests/test_process_runtime.cpp` 与 `tests/fixtures/workers/`；
 - `tests/runtime_support.h` 删除 process helper；
-- `tests/test_parity.cpp` 改为 thread vs golden；
+- 删除 `tests/test_parity.cpp`，由 `test_golden` 取代；
 - `tests/test_concurrency.cpp` 删除 process backend，补充 thread 故障用例；
 - `tests/test_raster.cpp` 删除 process 分支；
 - `tests/test_core.cpp` 更新/删除 ready 协议测试。
@@ -225,8 +224,8 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 
 - 更新 Interface/Implement/Architecture/FLOW/DESIGN/README/AGENTS/STATUS；
 - 删除 `docs/PROTOCOL.md` 或替换为线程桥接说明；
-- 更新 `spikes/report.md`：process 数据标注为历史，补 thread-only 基准；
-- 删除 `archive/process-runtime` 前做最终验证。
+- `docs/spike-report.md`：process 当前数据已移除，补 thread-only 基准；
+- 保留 `archive/process-runtime`，待删除确认。
 
 验收：文档无 process 当前能力残留；thread-only 基准可复现。
 

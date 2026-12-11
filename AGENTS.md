@@ -10,7 +10,7 @@
 - 版本：0.1.0，spike 实现与接口化重构阶段；API 未冻结。
 - 桌面 Linux 已有构建、测试与基准证据；Android 证据缺失；Windows 未验证。
 - RenderLoom 不是 locvas、SoulsEngine 或任何聊天客户端的一部分。
-- 当前重点：thread-only 收尾（见 `docs/THREAD_ONLY_REFACTOR.md`）；R1/R2 暂缓。
+- 当前重点：R1/R2 使能；`archive/process-runtime` 删除待确认。
 - 允许为了接口纪律重构，但不允许无说明地改变公开契约。
 
 ## 一、文档权威与变更流程
@@ -24,7 +24,7 @@
 3. `DESIGN.md`：架构理由、取舍、性能与安全边界；不得与 Interface 冲突；
 4. `docs/Implement/`：后端实现说明，非规范；
 5. `docs/FLOW.md`：运行顺序、状态机与失败路径；解释性，不定义字段；
-6. `docs/STATUS.md`、`spikes/report.md`：当前状态、缺口与测量；
+6. `docs/STATUS.md`、`docs/spike-report.md`：当前状态、缺口与测量；
 7. `docs/ROADMAP.md`：计划、优先级与验收；不定义接口行为；
 8. `docs/THREAD_ONLY_REFACTOR.md`：阶段性重构记录、风险与实施顺序；
 9. `docs/decisions/`：ADR；待定/已定决策的背景与取舍；
@@ -179,7 +179,7 @@ ctest --preset dev
 - 不允许为了通过测试而跳过失败用例、伪造输出或删除断言；
   没有 bundle 或网络时，测试以 `SKIP_RETURN_CODE` 明确跳过，而不是误报 PASS。
 - 构建不得新增 warning；提交前至少跑一次 `ctest --preset dev`。
-- 性能相关改动需重跑 `renderloom bench` 并在 `spikes/report.md` 更新方法与数据。
+- 性能相关改动需重跑 `renderloom bench` 并在 `docs/spike-report.md` 更新方法与数据。
 
 ## 九、第三方依赖与许可证
 
@@ -247,7 +247,7 @@ clangd --check=include/renderloom/Renderer.hpp
 - 没有第三方类型泄漏到公开头；
 - 没有引入宿主概念；
 - 变更范围、已知限制与缺口已更新到 `docs/STATUS.md`；
-- 影响性能时更新测量方法与 `spikes/report.md`；
+- 影响性能时更新测量方法与 `docs/spike-report.md`；
 - 工作区无构建产物或本机路径进入提交。
 
 ## 十四、当前缺口

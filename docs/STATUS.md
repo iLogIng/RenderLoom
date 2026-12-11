@@ -2,7 +2,7 @@
 
 - 版本：0.1.0（spike + 接口化重构，API 未冻结）
 - 日期：2026-12-11
-- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/README.md`](Interface/README.md)、[`Implement/README.md`](Implement/README.md)、[`../spikes/report.md`](../spikes/report.md)
+- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/README.md`](Interface/README.md)、[`Implement/README.md`](Implement/README.md)、[`spike-report.md`](spike-report.md)
 
 ## 1. 结论
 
@@ -11,12 +11,12 @@
 - MathJax 3.2.2 与 Mermaid 13.0.0-alpha.3 都能脱离 DOM/Node，在内嵌
   QuickJS-ng 线程运行时中渲染；
 - 13 个 fixtures 有 thread golden；
-- 超时、取消、崩溃、内存上限、队列上限都有确定行为；
+- 超时、取消、内存上限、队列上限都有确定行为；线程崩溃会终止宿主。
 - LunaSVG 与 QtSvg 都能产出位图，QtSvg 需要 8 位十六进制颜色归一化；
 - 公开 API 是三个正交抽象（`Renderer`、`RuntimeEnv`、`SvgRasterizer`），
   宿主显式装配，没有全局注册表；
 - CMake 已拆为 `core` / `runtime-thread` / `raster-lunasvg` / `raster-qtsvg` 组件；
-- Android 证据缺失（本机没有 NDK），因此“移动端不依赖 QProcess”仍是待验证项。
+- Android 证据缺失（本机没有 NDK），因此“移动端不依赖进程宿主”仍是待验证项。
 - Qt 控件（`MarkdownPreviewWidget`）属于 `rich-text-render` 的外部消费者；本仓库只提供
   thread runtime、字体/换行、install/export 与 bundle 注入，不实现 Qt/Markdown 层。
 - 运行时已收敛为 thread-only；需要硬隔离的宿主在独立进程中运行整个 `Renderer`。
@@ -37,25 +37,25 @@
 | T0 | thread golden（13 fixtures）与线程故障用例 | `test_golden.cpp`、`tests/golden/`、`test_thread_runtime.cpp` |
 | T1 | 删除 process runtime/CLI/CMake/测试；thread-only 文档；保留 JSON bridge | `CMakePresets.json`、`tools/renderloom_cli.cpp` |
 | T2 | `WorkerProtocol` 收敛为 `JsBridge`，删除 ready/shutdown 残留 | `src/core/JsBridge.*`、`js/src/handle-request.mjs` |
+| T3 | 文档与 thread-only 测量收尾；spike 报告迁入 `docs/` | `docs/spike-report.md` |
 
 测试：`ctest --preset dev` 6/6 通过（约 2 s）；`svg-only` 4/4；
 `core-only` 1/1；`release` 构建通过。
 
 ## 3. 测量摘要
 
-接口化重构后复测（单机、中位数、系统负载约 2.8）：
+thread-only 测量（2026-12-11；吞吐为单次复测，冷启动/RSS 为 2026-12-10 基线）：
 
 | 场景 | 结果 |
 |---|---|
-| MathJax 300 任务，4 lanes | 线程 295/s；service p50 ≈ 11ms |
-| MathJax 300 任务，1 lane | 线程 119/s；p50 ≈ 7ms |
-| Mermaid 120 任务，2 lanes | 线程 227/s |
-| 冷启动单次渲染 | math ≈ 0.10s；mermaid ≈ 0.32–0.34s（两种运行时接近） |
+| MathJax 300 任务，4 lanes | 线程 404.9/s；service p50 ≈ 8.1ms |
+| Mermaid 120 任务，2 lanes | 线程 280.9/s；service p50 ≈ 2.1ms |
+| 冷启动单次渲染 | math ≈ 0.10s；mermaid ≈ 0.32–0.34s |
 | 峰值 RSS（math 4 lanes） | 105.2 MiB |
 | 峰值 RSS（mermaid 2 lanes） | 76.8 MiB |
 | 位图（mermaid 1360×370 @2x） | QtSvg 19ms 热/60ms 冷；LunaSVG ≈265ms |
 
-完整表格与命令见 [`../spikes/report.md`](../spikes/report.md)。
+完整表格与命令见 [`spike-report.md`](spike-report.md)。
 
 ## 4. 已知缺口
 
@@ -86,10 +86,9 @@
 当前优先级、里程碑与验收见 [`ROADMAP.md`](ROADMAP.md)；
 thread-only 的改动面、测试策略与实施顺序见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 
-1. **T3 收尾**：更新测量/文档，验证后删除 `archive/process-runtime`；
-2. R1 使能：install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
+1. **R1 使能**：install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
    外部 Qt 控件在 `rich-text-render` 中验证；
-3. R2：以 `third_party/pugixml` 做 DOM 解析与白名单；未知元素删除并继续；
-4. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
-5. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
-6. 可选缓存接口、空闲 worker 退出。
+2. R2：以 `third_party/pugixml` 做 DOM 解析与白名单；未知元素删除并继续；
+3. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
+4. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
+5. 可选缓存接口、空闲 worker 退出。

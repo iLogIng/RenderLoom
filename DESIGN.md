@@ -3,7 +3,7 @@
 - Status：0.1.0 spike + 接口化重构；API 未冻结
 - Date：2026-12-08
 - Related：`AGENTS.md`、`docs/Interface/`、`docs/Implement/`、`docs/ARCHITECTURE.md`、
-  `docs/PROTOCOL.md`、`docs/STATUS.md`、`spikes/report.md`
+  `docs/PROTOCOL.md`、`docs/STATUS.md`、`docs/spike-report.md`
 
 ## 1. 定位
 
@@ -290,7 +290,7 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 
 ## 13. 性能与资源包络
 
-测量方法：单机、固定 fixtures、中位数采样；命令与数据见 `spikes/report.md`。
+测量方法：单机、固定 fixtures、吞吐/延迟采样；命令与数据见 `docs/spike-report.md`。
 
 当前量级（桌面 Linux，12 vCPU）：
 

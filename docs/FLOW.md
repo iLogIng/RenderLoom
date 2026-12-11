@@ -562,6 +562,6 @@ flowchart TD
 - 线协议字段、错误码映射与字节上限：`docs/PROTOCOL.md`；
 - 各后端实现细节与算法：`docs/Implement/`；
 - 设计取舍与被否方案：`DESIGN.md`；
-- 性能数字与测量方法：`spikes/report.md`；
+- 性能数字与测量方法：`spike-report.md`；
 - 当前进度与缺口：`docs/STATUS.md`；
 - 后续计划与里程碑：`docs/ROADMAP.md`。

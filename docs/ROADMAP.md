@@ -188,7 +188,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - 同时验证 SVG 尺寸与位图文字是否截断；
 - QuickJS 字节码：先测量 `JS_Eval` 占比；字节码与 QuickJS 版本绑定，
   需要重建流程、manifest 与 Android 交叉生成；
-- 性能改动必须更新 `spikes/report.md` 的方法与数据。
+- 性能改动必须更新 `spike-report.md` 的方法与数据。
 
 ### R5 平台
 
@@ -223,7 +223,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - 远程渲染服务；
 - 以 RenderLoom 独立获取广泛外部采用为目标。
 
-## 6. 当前阶段：thread-only 收尾
+## 6. 当前阶段：R1/R2 使能
 
 状态：
 
@@ -232,13 +232,14 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
   删除 process worker JS；保留 `RuntimeEnv` 与线程 JSON bridge；
 - T2 已完成：`WorkerProtocol` 收敛为 `JsBridge`，删除 ready/shutdown/messageType
   与 shutdown 分支；线程 JSON bridge 保留；
-- T3：更新剩余测量/文档，验证后删除 `archive/process-runtime`。
+- T3 已完成：文档与测量收尾，spike 报告迁入 `docs/spike-report.md`；
+- `archive/process-runtime` 仍保留，删除待确认。
 
 约束：
 
-- `master`：后续 T2 目标分支；
+- `master`：当前开发分支；
 - `archive/process-runtime`：双运行时快照，只备份、不合并、不提交；
-- R1/R2 在 thread-only 收尾完成后重启。
+- R1/R2 已解除阻塞：install/export 与 SVG 白名单可开始。
 
 详细记录见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 
@@ -257,4 +258,6 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 | `docs/Interface/` | 接口行为、所有权、线程、错误 |
 | `docs/Implement/` | 后端怎么实现 |
 | `docs/FLOW.md` | 运行时顺序、状态机与失败路径 |
+| `docs/spike-report.md` | 环境、测量方法与当前 thread-only 数据 |
+| `docs/decisions/` | 后置决策的背景、选项与触发条件 |
 | `AGENTS.md` | 如何修改、提交与协作 |

@@ -8,7 +8,7 @@ RenderLoom 是渲染内核，不是聊天客户端的一部分。它不知道会
 缓存目录或文档模型；这些都属于宿主。宿主只提交源码和参数，拿回 SVG / Bitmap。
 
 - 状态：spike 实现 + 接口化重构；桌面 Linux 已验证，Android 证据缺失，见
-  [`docs/STATUS.md`](docs/STATUS.md) 与 [`spikes/report.md`](spikes/report.md)。
+  [`docs/STATUS.md`](docs/STATUS.md) 与 [`docs/spike-report.md`](docs/spike-report.md)。
 - 版本：0.1.0（API 未冻结）。
 - 运行时：thread-only；需要崩溃/硬超时隔离时由宿主在独立进程中运行整个 Renderer。
 - 命名：RenderLoom（`renderloom` 命名空间、`RenderLoom` CMake package）。
@@ -66,7 +66,7 @@ docs/FLOW.md              运行顺序、状态机与失败路径
 docs/ROADMAP.md           后续工程方向、里程碑与验收
 docs/THREAD_ONLY_REFACTOR.md  thread-only 重构记录、风险与实施顺序
 docs/decisions/            ADR；当前含 LunaSVG-only/TTC 后置决策
-spikes/report.md          spike 结论与测量
+docs/spike-report.md          spike 结论与测量
 ```
 
 ## 依赖
