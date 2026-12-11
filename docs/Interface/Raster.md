@@ -34,6 +34,8 @@ bool addQtSvgFontFromData(std::string_view data);
 
 - 输入是**已经规范化**的 SVG：`width`/`height` 为 CSS 像素，`viewBox` 存在，
   `currentColor` 与 8 位十六进制颜色已展开；adapter 不再执行 JS。
+- `Renderer` 的 post-pipeline 会执行 SVG 策略；宿主直接调用 `rasterize()` 时
+  不经过该策略，输入安全由宿主负责。
 - `intrinsicWidth`/`intrinsicHeight` 与 SVG 根尺寸一致；adapter 可据此推导目标像素。
 - `RasterOptions`：`scale`（1.0 = 原始像素）、显式 `width`/`height`、背景色。
 - 输出 `Bitmap` 为非预乘 RGBA8，`stride` 为每行字节数，允许行尾填充。

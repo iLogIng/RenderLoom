@@ -12,6 +12,7 @@
 | Mermaid | 13.0.0-alpha.3 | MIT | 打包进 `js/dist/mermaid-worker.mjs` / `mermaid-embed.mjs` | 附 MIT 文本与版权声明 |
 | nlohmann/json | 3.11.3 | MIT | 单头文件 `third_party/nlohmann/json.hpp`（已提交） | 文件头保留 SPDX 与版权 |
 | stb_image_write | v1.19 | Public Domain / MIT | 单头文件 `third_party/stb/stb_image_write.h`（已提交，仅 CLI 使用） | 保留文件头声明 |
+| pugixml | 1.14 | MIT | `third_party/pugixml`（源码已提交，私有编译） | 保留 LICENSE 与版本说明 |
 | LunaSVG | 3.5.0 | MIT | 系统动态库（可选 adapter） | 运行时动态链接；分发时附 MIT 文本 |
 | Qt 6 (Gui, Svg) | 6.11.2 | LGPL-3.0（本项目按动态链接使用） | 系统动态库（可选 adapter） | 允许替换 Qt 库；附 LGPL 文本与 Qt 源码获取方式 |
 | Node.js / npm | 构建期 | 平台各自许可 | 不随产物分发 | 仅用于生成 bundle |

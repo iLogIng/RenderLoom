@@ -120,7 +120,7 @@ int main(int argc, char** argv)
 
     std::printf("%s %d fixtures against thread golden\n", update ? "wrote" : "compared",
                 compared);
-    CHECK(compared >= 13);
+    CHECK(compared >= 47);
 
     renderer->shutdown();
     return testResult("test_golden");

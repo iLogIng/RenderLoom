@@ -16,6 +16,7 @@
 - [Renderer.md](./Renderer.md) —— 宿主门面：提交、取消、shutdown、统计
 - [Runtime.md](./Runtime.md) —— 单个 kind 的 JavaScript 执行环境
 - [Raster.md](./Raster.md) —— SVG → bitmap adapter
+- [Svg.md](./Svg.md) —— renderer 输出的 SVG 归一化与策略边界
 - [Handles.md](./Handles.md) —— `JobHandle` 的 generation 语义
 - [Errors.md](./Errors.md) —— 错误分类与来源
 - [Lifetime.md](./Lifetime.md) —— 所有权、线程、关闭顺序

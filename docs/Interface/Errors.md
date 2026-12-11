@@ -10,6 +10,7 @@ enum class RenderErrorCode {
     none, invalid_request, unsupported_kind, source_too_large, result_too_large,
     js_startup_failed, render_failed, timeout, cancelled, shutdown, memory_limit,
     runtime_crashed, protocol_error, raster_failed, raster_unavailable, internal,
+    svg_parse_failed,
 };
 
 struct RenderError {
@@ -38,11 +39,14 @@ struct RenderError {
 | `protocol_error` | 运行时 | bundle meta/响应版本、worker、能力或结构不匹配 | 否 |
 | `raster_failed` | adapter | SVG 解析或位图生成失败 | 否 |
 | `raster_unavailable` | 门面 | 请求位图但未装配 rasterizer | 否 |
-| `internal` | 任意 | 不变量破坏、规范化失败等 | 视情况 |
+| `svg_parse_failed` | post-pipeline | renderer 产出的 SVG 无法解析、包含 DOCTYPE/ENTITY 或超过结构限制 | 否 |
+| `internal` | 任意 | 不变量破坏、非 SVG 归一化失败等 | 视情况 |
 
 ## 规则
 
 - 不抛异常跨越接口；adapter 与运行时用返回值 + `RenderError` 报告失败。
 - `retryable` 只是提示，库不会自动重试。
 - `message` 面向诊断，不保证稳定；程序逻辑只依赖 `code`。
+- `svg_parse_failed` 表示 renderer/bundle 输出违反约定，不是用户输入错误；
+  不得把它用作“拒绝危险 SVG 内容”的结果，策略删除仍返回成功。
 - 取消与关闭是独立结果：宿主可区分“用户取消”和“渲染器关闭导致的取消”。

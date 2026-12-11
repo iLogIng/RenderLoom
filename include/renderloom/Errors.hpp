@@ -26,6 +26,10 @@ enum class RenderErrorCode {
     raster_failed,
     raster_unavailable,
     internal,
+    // The renderer produced XML/SVG that cannot be parsed or violates a
+    // structural limit. This is a producer/bundle contract failure, not a
+    // user-input error and not retryable.
+    svg_parse_failed,
 };
 
 RENDERLOOM_API std::string_view toString(RenderErrorCode code);

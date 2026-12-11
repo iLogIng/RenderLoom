@@ -38,8 +38,12 @@ struct RendererConfig {
     int postProcessWorkers = 0;
 
     std::size_t maxOutputBytes = 16ull * 1024 * 1024;
+    // Applies the renderer-output SVG policy. Parsing and normalization still
+    // run when false; raw bytes are not preserved.
     bool sanitizeSvg = true;
 
+    // Policy summaries are emitted on the completion thread as one aggregate
+    // line per render; no SVG content is included.
     LogCallback log;
 };
 

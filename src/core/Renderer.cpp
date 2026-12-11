@@ -13,9 +13,12 @@
 
 #include "core/JobTable.hpp"
 #include "core/PostPipeline.hpp"
+#include "core/SvgDocument.hpp"
 #include "renderloom/Runtime.hpp"
 
 namespace renderloom {
+
+namespace svg = detail::svg;
 
 namespace {
 
@@ -65,7 +68,8 @@ private:
     // 注入应对math/mermaid任务的运行时环境
     [[nodiscard]] RuntimeEnv* runtimeFor(Kind kind) const;
     void onRuntimeResult(JobHandle handle, RuntimeResult raw);
-    void onPostResult(JobHandle handle, RenderResult result);
+    void onPostResult(JobHandle handle, RenderResult result, svg::SanitizeStats stats);
+    void logSvgPolicy(const svg::SanitizeStats& stats) const;
     // 主调度函数
     void dispatcherMain();
     void log(std::string_view message) const;
@@ -82,7 +86,25 @@ private:
 
     std::mutex completionMutex_;
     std::condition_variable completionCv_;
-    std::deque<std::pair<JobHandle, RenderResult>> completions_;
+    struct CompletedItem {
+        CompletedItem() = default;
+        CompletedItem(JobHandle job, RenderResult&& renderResult, svg::SanitizeStats policyStats)
+            : handle(job)
+            , result(std::move(renderResult))
+            , stats(policyStats)
+        {
+        }
+
+        CompletedItem(const CompletedItem&) = delete;
+        CompletedItem& operator=(const CompletedItem&) = delete;
+        CompletedItem(CompletedItem&&) noexcept = default;
+        CompletedItem& operator=(CompletedItem&&) noexcept = default;
+
+        JobHandle handle;
+        RenderResult result;
+        svg::SanitizeStats stats;
+    };
+    std::deque<CompletedItem> completions_;
     bool stopDispatcher_ = false;
     std::thread dispatcher_;
 
@@ -129,12 +151,11 @@ bool RendererImpl::initialize(std::string* errorMessage)
     postConfig.maxOutputBytes = config_.maxOutputBytes;
     postConfig.sanitize = config_.sanitizeSvg;
     postConfig.rasterizerFactory = config_.rasterizerFactory;
-    postConfig.log = config_.log;
 
     post_ = std::make_unique<detail::PostPipeline>(
         std::move(postConfig),
-        [this](JobHandle handle, RenderResult result) {
-            onPostResult(handle, std::move(result));
+        [this](JobHandle handle, RenderResult result, svg::SanitizeStats stats) {
+            onPostResult(handle, std::move(result), stats);
         });
     post_->start();
     dispatcher_ = std::thread([this]() { dispatcherMain(); });
@@ -223,23 +244,26 @@ void RendererImpl::onRuntimeResult(JobHandle handle, RuntimeResult raw)
         result.ok = false;
         result.error = RenderError{RenderErrorCode::shutdown, "renderer shut down", false};
         result.timing.totalMs = elapsedMs(slot->submittedAt);
-        onPostResult(handle, std::move(result));
+        onPostResult(handle, std::move(result), {});
     }
 }
 
-void RendererImpl::onPostResult(JobHandle handle, RenderResult result)
+void RendererImpl::onPostResult(JobHandle handle,
+                                 RenderResult result,
+                                 svg::SanitizeStats stats)
 {
     {
         std::lock_guard lock(completionMutex_);
-        completions_.emplace_back(handle, std::move(result));
+        completions_.emplace_back(handle, std::move(result), stats);
     }
     completionCv_.notify_one();
 }
 
+// 主调度函数
 void RendererImpl::dispatcherMain()
 {
     while (true) {
-        std::pair<JobHandle, RenderResult> item;
+        CompletedItem item;
         {
             std::unique_lock lock(completionMutex_);
             completionCv_.wait(lock, [this]() {
@@ -252,12 +276,13 @@ void RendererImpl::dispatcherMain()
             completions_.pop_front();
         }
 
-        auto slot = table_.lookup(item.first);
+        auto slot = table_.lookup(item.handle);
         if (!slot) {
             continue;
         }
 
-        RenderResult result = std::move(item.second);
+        logSvgPolicy(item.stats);
+        RenderResult result = std::move(item.result);
         if (slot->control->cancelRequested.load() && result.error.ok()) {
             result.svg.clear();
             result.bitmap.reset();
@@ -275,11 +300,11 @@ void RendererImpl::dispatcherMain()
 
         slot->control->phase.store(detail::JobControl::Phase::delivered);
         RenderCompletion completion = std::move(slot->completion);
-        table_.release(item.first);
+        table_.release(item.handle);
 
         if (completion) {
             try {
-                completion(item.first, std::move(result));
+                completion(item.handle, std::move(result));
             } catch (...) {
                 log("renderer completion callback threw an exception");
             }
@@ -352,6 +377,20 @@ void RendererImpl::log(std::string_view message) const
     if (config_.log && !message.empty()) {
         config_.log(message);
     }
+}
+
+void RendererImpl::logSvgPolicy(const svg::SanitizeStats& stats) const
+{
+    if (stats.empty()) {
+        return;
+    }
+    const auto plural = [](std::size_t count, std::string_view singular, std::string_view many) {
+        return std::to_string(count) + ' ' + (count == 1 ? singular : many).data();
+    };
+    std::string message = "svg policy: dropped " + plural(stats.droppedElements, "element", "elements")
+                          + ", " + plural(stats.droppedAttributes, "attribute", "attributes")
+                          + ", " + plural(stats.droppedUrls, "unsafe URL", "unsafe URLs");
+    log(message);
 }
 
 } // namespace

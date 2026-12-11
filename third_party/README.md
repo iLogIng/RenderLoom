@@ -27,3 +27,5 @@ MathJax / Mermaid / esbuild 由 `js/package.json` + `js/package-lock.json` 固�
 - 任何第三方头文件不得进入 `include/renderloom` 的公开接口；
 - 同一库只有一个来源，避免 ABI/版本冲突；
 - 更新版本需要单独提交，说明原因并重跑 `ctest --preset dev`。
+
+- `pugixml/`：固定版本 1.14；MIT；仅由 `renderloom_core` 私有编译。

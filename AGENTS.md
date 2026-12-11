@@ -10,7 +10,7 @@
 - 版本：0.1.0，spike 实现与接口化重构阶段；API 未冻结。
 - 桌面 Linux 已有构建、测试与基准证据；Android 证据缺失；Windows 未验证。
 - RenderLoom 不是 locvas、SoulsEngine 或任何聊天客户端的一部分。
-- 当前重点：R1/R2 使能；`archive/process-runtime` 删除待确认。
+- 当前重点：R1 使能 / R3 分发；R2 已完成。
 - 允许为了接口纪律重构，但不允许无说明地改变公开契约。
 
 ## 一、文档权威与变更流程
@@ -91,7 +91,7 @@
 | 工作区 | 职责 | 依赖方向 |
 |---|---|---|
 | `include/renderloom/` | 公开抽象、值类型、错误、句柄 | 标准库 |
-| `src/core/` | 门面、JobTable、SVG 规范化、后处理、JSON 桥接 | 标准库 |
+| `src/core/` | 门面、JobTable、SVG 解析/策略/规范化、后处理、JSON 桥接 | 标准库 + pugixml（私有） |
 | `src/runtime/LanePool.*` | lane 调度 | core |
 | `src/runtime/thread/` | QuickJS-ng 线程运行时 | core + QuickJS-ng |
 | `src/raster/` | LunaSVG / QtSvg 位图 adapter | core + 对应库 |
@@ -110,12 +110,13 @@
 1. 三个正交抽象：`Renderer`、`RuntimeEnv`、`SvgRasterizer`。
 2. 宿主显式装配：每个 kind 一个 `RuntimeEnv`，一个可选 rasterizer 工厂；
    没有全局注册表或 ServiceLocator。
-3. core 不接触 JS 引擎、进程、Qt、LunaSVG。
+3. core 不接触 JS 引擎、进程、Qt、LunaSVG；pugixml 是 core 的私有实现依赖。
 4. 公开头只使用标准 C++ 类型；`JobHandle` 使用 `index + generation`。
 5. `submit`/`cancel`/`shutdown` 的所有权与回调线程必须写进接口文档。
 6. 取消、超时、崩溃、内存上限、队列上限必须有确定行为，并有测试。
 7. 同一 fixtures 由 thread golden 精确回归；更新 golden 必须显式。
-8. SVG 清洗是 QtSvg/嵌入兼容层，不是完整安全白名单；不得宣称完整沙箱。
+8. SVG 策略针对 MathJax/Mermaid 输出，不是通用 SVG 白名单；不得宣称完整沙箱。
+   策略删除成功并记录聚合计数；解析失败返回 `svg_parse_failed`。
 9. 库不读环境变量、不读配置文件、不写用户目录；路径和资源由宿主注入。
 10. 线程运行时是唯一内置执行宿主；需要硬隔离的宿主在独立进程中运行整个
     Renderer。
@@ -195,7 +196,8 @@ ctest --preset dev
 
 - JS bundle 是随包分发的受信任代码；MathJax/Mermaid 源码是不可信输入。
   线程运行时没有崩溃隔离，QuickJS 原生崩溃会杀死宿主。
-- SVG 清洗只做尺寸/颜色/基础 active-content 处理，不是完整白名单。
+- SVG 策略针对 MathJax/Mermaid 产物：有界解析、严格元素/属性/URL 策略；
+  不是通用 SVG 白名单或沙箱。
 - 不记录源码、SVG、用户内容、stderr 原文或密钥到持久日志。
 - 新增外部输入字段必须同时有长度、类型、枚举校验与测试。
 
@@ -256,5 +258,5 @@ clangd --check=include/renderloom/Renderer.hpp
 - 没有 install/export 和 `find_package(RenderLoom)`。
 - 线程运行时无崩溃隔离。
 - 没有缓存、背压、空闲 worker 退出。
-- SVG 不是完整安全白名单。
+- SVG 策略不是通用白名单或沙箱（仅覆盖 renderer 产物）。
 - 没有 CI；测试与基准目前在本地执行。

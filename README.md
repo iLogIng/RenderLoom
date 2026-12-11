@@ -53,7 +53,7 @@ CMake 组件：
 
 ```
 include/renderloom/       公共头文件（CamelCase .hpp）
-src/core/                 门面、任务表、后处理、SVG 规范化、线协议
+src/core/                 门面、任务表、后处理、SVG 解析/策略/规范化、JSON bridge
 src/runtime/              公共 lane 调度
 src/runtime/thread/       内嵌 QuickJS-ng 运行时
 src/raster/               位图 adapter
@@ -258,7 +258,8 @@ shutdown、两种光栅 adapter，以及 CLI headless 回归。
 ## 安全边界
 
 - JS bundle 是随包分发的受信任代码；MathJax/Mermaid 源码是不可信数据；
-- SVG 清洗是嵌入兼容层，不是安全白名单；
+- SVG 策略针对 MathJax/Mermaid 产物做有界解析和严格元素/属性/URL 过滤；
+  不是通用 SVG 白名单或沙箱；
 - 线程运行时用 QuickJS 堆上限与中断处理器；不提供网络/文件系统隔离；
   需要硬隔离的宿主必须在独立进程中运行整个 Renderer；
 - 库不读环境变量、不读配置文件、不写用户目录；路径与资源全部由宿主注入。

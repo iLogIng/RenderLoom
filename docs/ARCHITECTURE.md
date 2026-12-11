@@ -25,7 +25,7 @@
 
 | 组件 | 职责 | 不依赖 |
 |---|---|---|
-| `renderloom::core` | 类型、错误、句柄表、门面、后处理池、SVG 规范化、线协议编解码 | JS 引擎、Qt、LunaSVG |
+| `renderloom::core` | 类型、错误、句柄表、门面、后处理池、SVG 解析/策略/规范化、JSON bridge | JS 引擎、Qt、LunaSVG、公开 pugixml 头 |
 | `renderloom::runtime-thread` | 每 lane 一个内嵌 QuickJS-ng 运行时 | 进程 API、Qt、raster |
 | `renderloom::raster-lunasvg` | SVG → RGBA8 位图 | Qt |
 | `renderloom::raster-qtsvg` | SVG → RGBA8 位图 | 其他 |
@@ -92,15 +92,19 @@ submit
 
 在 `PostPipeline` 中按固定步骤处理（`src/core/SvgDocument.cpp`）：
 
-1. 解析根 `<svg>` 的尺寸与 `viewBox`；
-2. `ex`/`em`/`pt`/`pc`/`in`/`cm`/`mm`/无单位换算为 CSS 像素；百分比回退 `viewBox`；
-3. 补齐缺失的 `width`/`height`/`viewBox`；
-4. `#RRGGBBAA` → `#RRGGBB` + `fill-opacity`/`stroke-opacity`（QtSvg 兼容）；
-5. `currentColor` → 请求主题前景色；
-6. 移除 `<script>`、`on*` 事件属性与 `javascript:` 链接；
-7. 其余内容按字节保留。
+1. 用 pugixml 有界解析 XML；
+2. 拒绝 DOCTYPE/ENTITY，检查深度、节点数、属性数与属性长度；
+3. 解析根 `<svg>` 的尺寸与 `viewBox`；
+4. `ex`/`em`/`pt`/`pc`/`in`/`cm`/`mm`/无单位换算为 CSS 像素；百分比回退 `viewBox`；
+5. 补齐缺失的 `width`/`height`/`viewBox`；
+6. 执行元素/属性/URL/style 策略：未知元素删除子树，`foreignObject`/`data:`
+   严格拒绝，`href` 只允许 `#fragment`；
+7. `#RRGGBBAA` → `#RRGGBB` + `fill-opacity`/`stroke-opacity`（QtSvg 兼容）；
+8. `currentColor` → 请求主题前景色；
+9. 紧凑序列化。
 
-该层不是安全白名单，只是嵌入兼容与基础清洗。
+策略针对 MathJax/Mermaid 的 renderer 输出，不是通用 SVG 安全白名单；
+`SvgRasterizer` 直接调用不经过这一层。解析失败返回 `svg_parse_failed`。
 
 ## 8. 构建
 
@@ -116,6 +120,7 @@ submit
 不构建 raster；`core-only` 不构建 runtime/raster/CLI。
 
 `third_party/quickjs-ng` 不提交，由 `tools/fetch-deps.sh` 按固定 commit 获取；
+`third_party/pugixml` 固定 vendored，仅私有编译进 core。
 `js/dist` 由 `tools/build-renderers.sh` 生成并带 SHA-256 manifest。
 
 ## 9. 平台与限制
@@ -139,5 +144,5 @@ submit
 1. Android NDK 构建与 JNI 封装；
 2. 可选缓存接口与 single-flight；
 3. 空闲 worker 退出；
-4. 完整 SVG 白名单；
+4. 通用 SVG 白名单（当前仅覆盖 renderer 产物）；
 5. install/export 与 API 冻结。

@@ -1,7 +1,7 @@
 # ROADMAP
 
 - Status: Draft
-- Date: 2026-12-10
+- Date: 2026-12-11
 - Scope: 计划中的工程方向、里程碑、验收与决策门；不定义接口行为
 - Related: `DESIGN.md`、`docs/STATUS.md`、`docs/THREAD_ONLY_REFACTOR.md`、`docs/Interface/`、`docs/Implement/`、`docs/FLOW.md`
 
@@ -30,7 +30,7 @@
 | ID | 目标 | 优先级 | 依赖 | 完成标准 |
 |---|---|---|---|---|
 | R1 | Qt 消费者使能（外部实现）：thread 路径、install/export、bundle 注入 | P0 | 无 | RenderLoom 可被独立 CMake 工程消费；外部 M0/M1 有验证记录 |
-| R2 | SVG 策略与安全清洗（评估 pugixml） | P0 | 无 | 白名单策略 + 对抗测试；不宣称完整沙箱 |
+| R2 | SVG 策略与安全清洗 | P0 | 无 | pugixml 策略 + 对抗测试；不宣称完整沙箱 |
 | R3 | 分发与接入门槛：install/export、CI、预构建 bundle/CLI | P1 | R1 的消费方式确定 | `find_package(RenderLoom)` 可用；CI 构建测试；Release 产物带 SHA-256 |
 | R4 | 性能与边界：Mermaid fixtures、QuickJS 字节码测量 | P1 | R1 的真实内容 | 边界用例通过；字节码收益有数据 |
 | R5 | 平台：Android NDK 最小验证 → 外部 Qt for Android；Windows 走 thread | P2 | R1/R3 | 至少一个移动端真机证据；隔离由宿主进程负责 |
@@ -133,7 +133,7 @@ Markdown 预处理、文档构建和缓存路径不变。
 - 为尚未完成的控件提前增加 `renderloom::qt` 目标；
 - 把外部 UI 需求变成 RenderLoom 的公开 API。
 
-### R2 SVG 策略与安全清洗
+### R2 SVG 策略与安全清洗（已完成）
 
 动机：当前清洗是字符串扫描，不是白名单；这与 `DESIGN.md` 的安全边界承诺不符。
 XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为安全审计提供基础。
@@ -152,11 +152,12 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - 未知元素：删除元素及其子树，**继续处理兄弟节点**，不让整份 SVG 失败；
 - 未知/危险属性：删除属性，保留元素；
 - `xlink:href`：只允许 `#fragment`；拒绝 `javascript:`、`http(s):`、`file:`；
-  `data:` 与 `foreignObject` 是否允许，先用 Mermaid fixtures 确认后再定；
-- `style`：只允许排版相关声明（至少保留 MathJax 的 `vertical-align`），
-  拒绝 `url()`、`@import`、`expression`；
+- `data:` 与 `foreignObject`：严格拒绝；`foreignObject` 删除子树，
+  `data:` URL 删除属性；当前 fixtures 不依赖它们；
+- `style`：只允许排版相关声明（保留 MathJax 的 `vertical-align`、Mermaid 的
+  `max-width`），拒绝 `url()`、`@import`、`expression`；
 - 禁止 `script`、事件属性、SMIL 动画；丢弃注释/PI；
-- 清理后仍通过 thread golden。
+- 清理后仍通过 47 个 thread golden；解析失败映射 `svg_parse_failed`。
 
 丢弃记录（已确认）：
 
@@ -172,6 +173,10 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - 对抗语料与回归测试入库；
 - 现有 fixtures、光栅对比与 thread golden 通过；
 - 不把“白名单”宣传成完整沙箱。
+
+状态：已完成。实现为 `SvgDocument` + pugixml 1.14；测试见
+`tests/test_svg_policy.cpp`，聚合日志在 completion 线程；fixtures 覆盖 15 Math 与
+32 个 Mermaid 类型。
 
 ### R3 分发与接入
 
@@ -212,7 +217,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 | 进入 C ABI | 出现 Qt 之外的真实消费者或明确需求 | 暂缓 |
 | 进入字节码 | 测量显示解析占冷启动显著比例，且 Android 是目标 | 保持源码加载 |
 | 进入完整 Android App | 最小 NDK 验证通过，外部 Qt Android 工具链就绪 | 只保留 NDK 证据 |
-| 宣称 SVG 安全 | R2 白名单与对抗测试完成 | 保持“兼容层，不是安全白名单”的表述 |
+| 宣称通用 SVG 安全 | 通用白名单与更广泛对抗测试完成 | 只宣称 renderer 产物策略，不宣称沙箱 |
 
 ## 5. 暂缓与非目标
 
@@ -227,18 +232,17 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 
 状态：
 
-- T0 已完成：thread golden（13 fixtures）与线程故障测试；
+- T0 已完成：thread golden（初始 13 fixtures，后续扩展到 47）与线程故障测试；
 - T1 已完成：删除 process 公开接口/实现、CLI 选项、CMake target、process 测试；
   删除 process worker JS；保留 `RuntimeEnv` 与线程 JSON bridge；
 - T2 已完成：`WorkerProtocol` 收敛为 `JsBridge`，删除 ready/shutdown/messageType
   与 shutdown 分支；线程 JSON bridge 保留；
 - T3 已完成：文档与测量收尾，spike 报告迁入 `docs/spike-report.md`；
-- `archive/process-runtime` 仍保留，删除待确认。
+- `archive/process-runtime` 已在 T3 删除；对应快照 commit 仍在历史中。
 
 约束：
 
 - `master`：当前开发分支；
-- `archive/process-runtime`：双运行时快照，只备份、不合并、不提交；
 - R1/R2 已解除阻塞：install/export 与 SVG 白名单可开始。
 
 详细记录见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。

@@ -1,6 +1,6 @@
 # THREAD_ONLY_REFACTOR：阶段性重构记录
 
-- Status: T3 completed（文档/测量；archive 删除待确认）
+- Status: T3 completed（文档/测量/分支清理）
 - Date: 2026-12-11
 - Scope: 删除内置 process runtime，保留 `RuntimeEnv`，把硬隔离移到宿主进程
 - Related: [`ROADMAP.md`](ROADMAP.md)、[`STATUS.md`](STATUS.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`PROTOCOL.md`](PROTOCOL.md)
@@ -41,7 +41,7 @@
 
 - `master` 已包含 font fallback、顶层换行容错和决策文档；
 - 代码曾同时提供 thread 与 process 两种运行时；
-- T0 已建立 13 个 thread golden 与线程故障用例；
+- T0 已建立初始 13 个 thread golden 与线程故障用例；后续 fixtures 扩展到 47 个。
 - 没有 install/export、CI、Android 证据；
 - R1（Qt 消费者）与 R2（SVG 策略）已延后，等待 thread-only 稳定。
 
@@ -52,12 +52,8 @@ T1/T2/T3 的完成状态见本文末尾。
 ## 3. 分支与历史
 
 - `master`：thread-only 重构的目标分支；后续开发在此推进。
-- `archive/process-runtime`：重构前的双运行时快照，仅作备份/对照。
-  - 不要向该分支提交；
-  - 不要把它 merge 回 master；
-  - thread-only 稳定并完成验证后删除；
-  - 若需要永久保留该历史，删除前先创建 tag，而不是保留活动分支。
-- `feat/font-fallback-linebreaks` 已合并，仅剩历史上的分支标签；可删除。
+- `archive/process-runtime`：T3 后已删除；快照 commit `dfe6f7b` 仍在历史中。
+- `feat/font-fallback-linebreaks`：已合并并删除。
 
 ## 4. 目标结构
 
@@ -218,14 +214,14 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 - worker JS 入口已删除，只保留 embed bundle；
 - 重建 embed bundle。
 
-状态：已完成。验收：dev 6/6、golden 13/13；bundle 只含 embed 变体。
+状态：已完成。验收：dev 6/6、golden 13/13（后续扩展至 47）；bundle 只含 embed 变体。
 
 ### T3：文档与测量
 
 - 更新 Interface/Implement/Architecture/FLOW/DESIGN/README/AGENTS/STATUS；
 - 删除 `docs/PROTOCOL.md` 或替换为线程桥接说明；
 - `docs/spike-report.md`：process 当前数据已移除，补 thread-only 基准；
-- 保留 `archive/process-runtime`，待删除确认。
+- 已删除 `archive/process-runtime` 与 `feat/font-fallback-linebreaks`。
 
 验收：文档无 process 当前能力残留；thread-only 基准可复现。
 
@@ -256,10 +252,10 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 thread-only 稳定后：
 
 1. **R1 使能**：install/export、`find_package(RenderLoom)`、bundle 安装规则；
-2. **R2**：pugixml 白名单、对抗语料、聚合丢弃日志；
+2. **R2**：已完成（pugixml、严格策略、对抗测试、聚合日志）；
 3. **外部 Qt 消费者**：在 `rich-text-render` 中做 M0 适配器与 M1 控件模块；
 4. **R3**：基础 CI、预构建 bundle/CLI、Release manifest；
 5. **R5**：Android NDK 最小验证；
 6. 之后才评估 C ABI、Windows 进程宿主等扩展。
 
-R1/R2 重启的前提是 thread-only 验收通过；`archive/process-runtime` 在此之前保持不动。
+归档分支已删除，历史 commit 仍可追溯。

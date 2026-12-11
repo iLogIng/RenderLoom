@@ -37,6 +37,8 @@ std::string_view toString(RenderErrorCode code)
         return "raster_unavailable";
     case RenderErrorCode::internal:
         return "internal";
+    case RenderErrorCode::svg_parse_failed:
+        return "svg_parse_failed";
     }
     return "internal";
 }

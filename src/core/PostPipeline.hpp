@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/JobTable.hpp"
+#include "core/SvgDocument.hpp"
 #include "renderloom/Raster.hpp"
 #include "renderloom/Renderer.hpp"
 #include "renderloom/Runtime.hpp"
@@ -25,7 +26,7 @@ namespace renderloom::detail {
 class PostPipeline
 {
 public:
-    using Sink = std::function<void(JobHandle, RenderResult)>;
+    using Sink = std::function<void(JobHandle, RenderResult, svg::SanitizeStats)>;
 
     // 管线配置配置
     struct Config {
@@ -33,7 +34,6 @@ public:
         std::size_t maxOutputBytes = 16ull * 1024 * 1024;
         bool sanitize = true;
         std::function<std::unique_ptr<SvgRasterizer>()> rasterizerFactory;
-        LogCallback log;
     };
 
     PostPipeline(Config config, Sink sink);
@@ -66,8 +66,9 @@ private:
 
     // 主工作函数
     void workerMain();
-    RenderResult finalize(Task& task, bool shuttingDown, SvgRasterizer* rasterizer);
-    void deliver(JobHandle handle, RenderResult result);
+    RenderResult finalize(Task& task, bool shuttingDown, SvgRasterizer* rasterizer,
+                          svg::SanitizeStats* stats);
+    void deliver(JobHandle handle, RenderResult result, svg::SanitizeStats stats);
 
     Config config_;
     Sink sink_;

@@ -10,8 +10,9 @@
 
 - MathJax 3.2.2 与 Mermaid 13.0.0-alpha.3 都能脱离 DOM/Node，在内嵌
   QuickJS-ng 线程运行时中渲染；
-- 13 个 fixtures 有 thread golden；
-- 超时、取消、内存上限、队列上限都有确定行为；线程崩溃会终止宿主。
+- 47 个 fixtures 有 thread golden（15 Math + 32 Mermaid 类型）；
+- 超时、取消、内存上限、队列上限都有确定行为；线程运行时没有崩溃隔离。
+- SVG 输出经过 pugixml 有界解析与严格元素/属性/URL 策略；
 - LunaSVG 与 QtSvg 都能产出位图，QtSvg 需要 8 位十六进制颜色归一化；
 - 公开 API 是三个正交抽象（`Renderer`、`RuntimeEnv`、`SvgRasterizer`），
   宿主显式装配，没有全局注册表；
@@ -26,7 +27,7 @@
 
 | 阶段 | 内容 | 证据 |
 |---|---|---|
-| S0 | 独立 CMake 工程、公共 API、SVG 归一化、13 个 fixtures | `tests/test_core.cpp` |
+| S0 | 独立 CMake 工程、公共 API、SVG 归一化、初始 13 个 fixtures | `tests/test_core.cpp` |
 | S2 | 线程运行时（内嵌 QuickJS-ng）、中断、堆上限、恢复 | `tests/test_thread_runtime.cpp` |
 | S3 | LunaSVG / QtSvg 位图 adapter、8 位 hex 归一化 | `tests/test_raster.cpp` |
 | 调度 | 多 lane 并发、取消、队列上限、shutdown、句柄代际 | `tests/test_concurrency.cpp` |
@@ -34,13 +35,14 @@
 | CLI | `render` / `batch` / `bench`，headless Qt 回归 | `test_cli_headless_qt` |
 | 工具 | 依赖获取、bundle 构建、内存采样、CMake presets | `tools/`、`CMakePresets.json` |
 | 字体/换行 | LunaSVG/QtSvg 显式字体注册（文件/内存）；顶层 `\\`/`\newline` 容错选项 | `test_raster.cpp`、`test_thread_runtime.cpp` |
-| T0 | thread golden（13 fixtures）与线程故障用例 | `test_golden.cpp`、`tests/golden/`、`test_thread_runtime.cpp` |
+| T0 | thread golden（初始 13 fixtures）与线程故障用例 | `test_golden.cpp`、`tests/golden/`、`test_thread_runtime.cpp` |
 | T1 | 删除 process runtime/CLI/CMake/测试；thread-only 文档；保留 JSON bridge | `CMakePresets.json`、`tools/renderloom_cli.cpp` |
 | T2 | `WorkerProtocol` 收敛为 `JsBridge`，删除 ready/shutdown 残留 | `src/core/JsBridge.*`、`js/src/handle-request.mjs` |
 | T3 | 文档与 thread-only 测量收尾；spike 报告迁入 `docs/` | `docs/spike-report.md` |
+| R2 | pugixml 有界解析、SVG 策略、`svg_parse_failed`、聚合日志；fixtures 扩至 47 | `tests/test_svg_policy.cpp`、`tests/fixtures/`、`src/core/SvgDocument.cpp` |
 
-测试：`ctest --preset dev` 6/6 通过（约 2 s）；`svg-only` 4/4；
-`core-only` 1/1；`release` 构建通过。
+测试：`ctest --preset dev` 7/7 通过；`svg-only` 5/5；
+`core-only` 2/2；`release` 构建通过。
 
 ## 3. 测量摘要
 
@@ -48,8 +50,8 @@ thread-only 测量（2026-12-11；吞吐为单次复测，冷启动/RSS 为 2026
 
 | 场景 | 结果 |
 |---|---|
-| MathJax 300 任务，4 lanes | 线程 404.9/s；service p50 ≈ 8.1ms |
-| Mermaid 120 任务，2 lanes | 线程 280.9/s；service p50 ≈ 2.1ms |
+| MathJax 300 任务，4 lanes | 线程 380.9/s；service p50 ≈ 8.2ms |
+| Mermaid 120 任务，2 lanes | 线程 283.3/s；service p50 ≈ 2.1ms |
 | 冷启动单次渲染 | math ≈ 0.10s；mermaid ≈ 0.32–0.34s |
 | 峰值 RSS（math 4 lanes） | 105.2 MiB |
 | 峰值 RSS（mermaid 2 lanes） | 76.8 MiB |
@@ -62,7 +64,6 @@ thread-only 测量（2026-12-11；吞吐为单次复测，冷启动/RSS 为 2026
 ### P0（继续产品化前）
 
 - **Android 无证据**：未安装 NDK，未验证 QuickJS-ng 交叉编译、JNI、资产加载、无 fork 运行。
-- **SVG 清洗不是安全白名单**：只移除脚本、事件属性与 `javascript:`。
 - **线程运行时无崩溃隔离**：QuickJS C 代码或 bundle 原生崩溃会杀死宿主。
 - **没有 install/export**：没有 `find_package(RenderLoom)` 与安装包规则。
 
@@ -88,7 +89,6 @@ thread-only 的改动面、测试策略与实施顺序见 [`THREAD_ONLY_REFACTOR
 
 1. **R1 使能**：install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
    外部 Qt 控件在 `rich-text-render` 中验证；
-2. R2：以 `third_party/pugixml` 做 DOM 解析与白名单；未知元素删除并继续；
-3. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
-4. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
-5. 可选缓存接口、空闲 worker 退出。
+2. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
+3. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
+4. 可选缓存接口、空闲 worker 退出。

@@ -11,7 +11,7 @@
 
 - MathJax 3.2.2 与 Mermaid 13.0.0-alpha.3 可以脱离 DOM/Node，在内嵌
   QuickJS-ng 线程运行时中渲染；
-- 13 个 fixtures 由 thread golden 精确回归；
+- 47 个 fixtures（15 Math + 32 Mermaid 类型）由 thread golden 精确回归；
 - `Renderer`、`RuntimeEnv`、`SvgRasterizer` 三个抽象可以显式装配，不需要
   全局注册表或宿主框架；
 - 线程运行时没有崩溃隔离；需要硬隔离的宿主应在独立进程中运行整个
@@ -45,7 +45,7 @@ Android NDK：未安装；Android 构建与 JNI 证据仍然缺失。
 - `renderJsMs` = renderer 自报的 JS 渲染耗时；
 - 冷启动：单独进程渲染一次，取多次采样；
 - 峰值 RSS：采样 `renderloom` 进程的 RSS；
-- golden：与 `tests/golden/` 的 13 个 SVG 快照比较完整字符串。
+- golden：与 `tests/golden/` 的 47 个 SVG 快照比较完整字符串。
 
 运行命令：
 
@@ -67,11 +67,11 @@ tools/measure-peak-rss.sh -- build/dev/renderloom bench --kind math --count 300 
 
 | 场景 | lanes | 墙钟 ms | 吞吐 /s | service p50 | service p90 | JS p50 |
 |---|---:|---:|---:|---:|---:|---:|
-| MathJax 300 任务 | 4 | 741 | 404.9 | 8.1 ms | 16.2 ms | 8 ms |
-| Mermaid 120 任务 | 2 | 427 | 280.9 | 2.1 ms | 3.1 ms | 2 ms |
+| MathJax 300 任务 | 4 | 788 | 380.9 | 8.2 ms | 16.4 ms | 8 ms |
+| Mermaid 120 任务 | 2 | 424 | 283.3 | 2.1 ms | 3.1 ms | 2 ms |
 
 这是单次复测，不宣称中位数；系统负载与历史 spike 不同，跨日期数字只作量级参考。
-T1/T2 只删除了 process 路径并收窄 bridge，thread 渲染逻辑未改变，golden 仍为 13/13。
+T1/T2 删除了 process 路径并收窄 bridge；R2 只改变 post-processing（pugixml 解析/策略/序列化），thread 渲染逻辑未改变，golden 仍为 47/47。
 
 ### 4.2 冷启动与内存
 
@@ -120,7 +120,7 @@ T1/T2 只删除了 process 路径并收窄 bridge，thread 渲染逻辑未改变
 
 ### 5.2 thread golden 取代双运行时对齐
 
-13 个 fixtures 的 SVG 由 `test_golden` 与快照逐字节比较。Mermaid 使用
+47 个 fixtures 的 SVG 由 `test_golden` 与快照逐字节比较。Mermaid 使用
 `deterministicIds` + 固定 seed；更新 golden 必须显式执行 `test_golden --update`。
 
 ### 5.3 QtSvg 不支持 8 位十六进制颜色
@@ -155,7 +155,7 @@ thread golden、并发、超时、取消和位图测试仍通过。
 |---|---|---|
 | ≥5 MathJax fixtures 成功 | 通过（7） | `test_thread_runtime`、`test_golden` |
 | ≥5 Mermaid fixtures 成功 | 通过（6） | 同上 |
-| 13 个 fixtures 输出稳定 | 通过 | `test_golden` 13/13 |
+| 47 个 fixtures 输出稳定 | 通过 | `test_golden` 47/47 |
 | 超时、取消不会永久挂起 | 通过 | `test_thread_runtime`、`test_concurrency` |
 | shutdown 不遗留回调 | 通过 | `test_thread_runtime` |
 | 内存上限可触发 | 通过（2 MiB 上限用例） | `test_thread_runtime` |
@@ -180,7 +180,7 @@ thread golden、并发、超时、取消和位图测试仍通过。
 - Android/iOS：NDK、JNI、资产打包、字体、APK 体积均未验证；
 - 线程运行时没有崩溃隔离；QuickJS 原生崩溃会杀死宿主；
 - Mermaid 13 为 alpha，API 可能变化；
-- SVG 清洗不是安全边界，完整白名单未实现；
+- SVG 策略只覆盖 renderer 产物，不是通用白名单；
 - 没有缓存与 single-flight，宿主重复输入会重复渲染；
 - LunaSVG 不接受 `.ttc`，CJK 字体接入依赖宿主提供 TTF/OTF 或后续 TTC 工具；
 - 长时运行的空闲内存、GC 行为、worker 空闲退出未测；

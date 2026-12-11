@@ -69,7 +69,7 @@ SvgRasterizer
 CMake 组件：
 
 ```
-renderloom::core            类型、错误、句柄、门面、后处理、SVG 规范化、线协议
+renderloom::core            类型、错误、句柄、门面、后处理、SVG 解析/策略/规范化、JSON bridge
 renderloom::runtime-thread  内嵌 QuickJS-ng
 renderloom::raster-lunasvg  LunaSVG 位图
 renderloom::raster-qtsvg    QtSvg 位图
@@ -208,16 +208,18 @@ thread 实现。`RuntimeCapabilities` 用于描述具体 RuntimeEnv 的能力。
 
 PostPipeline 按固定步骤处理：
 
-1. 解析根 `<svg>` 的 `width`/`height`/`viewBox`；
-2. 将 `ex`/`em`/`pt`/`pc`/`in`/`cm`/`mm`/无单位换算为 CSS 像素；
-3. 百分比回退 `viewBox`；
-4. 补齐缺失尺寸与 `viewBox`；
-5. `#RRGGBBAA` 展开为颜色与 `fill-opacity`/`stroke-opacity`；
-6. `currentColor` 替换为请求主题前景色；
-7. 移除 `script`、`on*` 事件属性、`javascript:` 链接；
-8. 其余内容按字节保留。
+1. 用 pugixml 有界解析 XML；拒绝 DOCTYPE/ENTITY，限制深度/节点/属性；
+2. 将 `ex`/`em`/`pt`/`pc`/`in`/`cm`/`mm`/无单位换算为 CSS 像素；百分比回退 `viewBox`；
+3. 补齐缺失的 `width`/`height`/`viewBox`；
+4. `#RRGGBBAA` 展开为颜色与 `fill-opacity`/`stroke-opacity`；
+5. `currentColor` 替换为请求主题前景色；
+6. 执行元素/属性/URL/style 策略：未知元素删除子树，`foreignObject`/`data:`
+   严格拒绝，`href` 只允许 `#fragment`；
+7. 紧凑序列化。
 
-该层是嵌入兼容与基础清洗，不是安全白名单。
+策略删除按渲染聚合日志；解析失败返回 `svg_parse_failed`。该层是 renderer 输出的
+producer contract 加固，不是通用 SVG 安全白名单；`SvgRasterizer` 直接调用不经过
+这一层。
 
 ## 8. 光栅化
 
@@ -244,6 +246,7 @@ PostPipeline 按固定步骤处理：
 | `memory_limit` | JS 堆上限 | 线程运行时 |
 | `protocol_error` | 版本/消息不匹配 | 运行时 |
 | `raster_failed` / `raster_unavailable` | 位图失败/缺失 | adapter / 门面 |
+| `svg_parse_failed` | renderer 输出的 SVG 无法解析或超结构限制 | post-pipeline |
 | `internal` | 不变量破坏 | 任意 |
 
 规则：`code` 是稳定契约，`message` 只用于诊断；`retryable` 是提示，库不自动重试；
@@ -309,7 +312,7 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 
 - MathJax 对同一输入确定输出；
 - Mermaid 固定 seed、字面颜色、关闭 CSS 变量输出；
-- thread 输出由 13 个 golden fixtures 精确回归；
+- thread 输出由 47 个 golden fixtures（15 Math + 32 Mermaid 类型）精确回归；
 - bundle 构建可复现，manifest 记录 SHA-256 与大小；
 - API 0.x：允许破坏性变更，但必须先改 `docs/Interface/` 并说明迁移；
 - 线程内 JSON 桥接是内部实现，不作为公共扩展协议；
@@ -320,7 +323,7 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 - JS bundle 是随包分发的受信任代码；源码是不可信输入；
 - 线程运行时提供 QuickJS 资源上限，不是 OS 沙箱；
 - 线程运行时没有崩溃隔离；
-- SVG 清洗是兼容层，不是完整白名单；
+- SVG 策略是 renderer 产物的兼容/加固层，不是完整白名单；
 - 不提供网络、文件系统或宿主对象给 JS；
 - 不把源码、SVG、用户内容或密钥写进持久日志。
 
@@ -343,7 +346,7 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 - Android NDK/JNI 构建、资产加载与 `isolatedProcess` 是否需要；
 - 缓存接口是否进入库，还是只提供稳定 cache key；
 - `install/export` 与 `find_package(RenderLoom)` 的包布局；
-- SVG 完整白名单与 XML 解析依赖的取舍；
+- 通用 SVG 白名单是否进入库（当前不做）；
 - idle worker 退出与进程池复用策略；
 - 回调异常是否暴露为错误事件；
 - 线程运行时 OOM 后的恢复质量；
@@ -354,6 +357,7 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 ```
 include/renderloom/        公共头（CamelCase .hpp）
 src/core/                  门面、JobTable、PostPipeline、SvgDocument、JsBridge
+third_party/pugixml/       私有 XML 解析器（MIT）
 src/runtime/               公共 lane 调度
 src/runtime/thread/        QuickJS-ng 线程运行时
 src/raster/                LunaSVG / QtSvg adapter
@@ -369,7 +373,7 @@ docs/Implement/            后端实现说明
 已完成：
 
 - 桌面 Linux 上 thread 运行时；
-- 13 个 fixtures 的 thread golden；
+- 47 个 fixtures 的 thread golden；
 - 超时、取消、崩溃、内存上限、队列上限；
 - LunaSVG/QtSvg 位图；
 - 接口化重构与 CMake 组件拆分；

@@ -5,7 +5,7 @@
 - Scope: RenderLoom 的装配、提交、执行、后处理、取消、超时、崩溃恢复与关闭顺序
 - Related: `docs/Interface/`、`docs/Implement/`、`docs/PROTOCOL.md`、`docs/ARCHITECTURE.md`、`DESIGN.md`、`docs/STATUS.md`
 
-> 本文件是 RenderLoom 的数据与过程图表化描述。它把接口契约、后端实现、线协议与
+> 本文件是 RenderLoom 的数据与过程图表化描述。它把接口契约、后端实现、JSON bridge 与
 > 调度约束串成运行顺序、数据流向、状态转换与失败路径。
 >
 > 本文件只放流程、状态机与对应说明，不重复字段定义或协议 schema：
@@ -314,13 +314,16 @@ flowchart TD
     D --> G["单位换算为 CSS 像素\nex/em/pt/pc/in/cm/mm/无单位"]
     G --> H["百分比或缺失 → 回退 viewBox"]
     H --> I["补齐 width/height/viewBox"]
-    I --> J["#RRGGBBAA → 颜色 + opacity"]
-    J --> K["currentColor → 请求前景色"]
-    K --> L["移除 script / on* / javascript:"]
-    L --> M["规范化 SVG"]
+    I --> J["pugixml 解析；拒绝 DOCTYPE/ENTITY"]
+    J --> K["元素/属性/URL/style 策略"]
+    K --> L["#RRGGBBAA → 颜色 + opacity"]
+    L --> M["currentColor → 请求前景色"]
+    M --> N["紧凑序列化"]
 ```
 
-- 规范化只做尺寸、颜色与基础 active-content 处理；不是安全白名单。
+- 规范化先解析再执行严格策略；不是通用安全白名单。
+- `foreignObject` 删除子树；`data:`/外部 URL 删除；未知元素删除子树。
+- 解析失败映射 `svg_parse_failed`，不映射 `internal`。
 - 其他内容按字节保留，不重新排版。
 - 规范化失败映射 `internal`（渲染器输出不可解析属于库/渲染器约定问题）。
 
@@ -484,7 +487,7 @@ sequenceDiagram
             T->>T: "记录首个差异并失败"
         end
     end
-    T->>T: "要求 13 个 fixtures 通过"
+    T->>T: "要求 47 个 fixtures 通过"
 ```
 
 - MathJax 输出确定；Mermaid 使用 `deterministicIds`、固定 seed、`cssVariables=false`；
@@ -533,7 +536,7 @@ flowchart TD
 | 关闭 | Renderer | `shutdown` | 停止使用该 renderer |
 | 线程 OOM | QuickJsEngine | `memory_limit` | 降低输入/提高上限 |
 | 协议不匹配 | 执行宿主 | `protocol_error` | 升级/回滚 bundle |
-| SVG 不可解析 | PostPipeline | `internal` | 记录原始输出以便诊断 |
+| SVG 不可解析 | PostPipeline | `svg_parse_failed` | 记录诊断；视为 bundle 契约失败 |
 | 输出超限 | PostPipeline | `result_too_large` | 简化输入 |
 | 位图失败 | rasterizer | `raster_failed` | 降级为 SVG |
 | 无 rasterizer | PostPipeline | `raster_unavailable` | 装配 adapter 或只取 SVG |
@@ -559,7 +562,7 @@ flowchart TD
 ## 11. 不在本文件
 
 - 字段定义与所有权契约：`docs/Interface/`；
-- 线协议字段、错误码映射与字节上限：`docs/PROTOCOL.md`；
+- JSON bridge 字段、错误码映射与字节上限：`docs/PROTOCOL.md`；
 - 各后端实现细节与算法：`docs/Implement/`；
 - 设计取舍与被否方案：`DESIGN.md`；
 - 性能数字与测量方法：`spike-report.md`；

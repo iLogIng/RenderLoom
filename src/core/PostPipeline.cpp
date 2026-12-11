@@ -96,7 +96,7 @@ void PostPipeline::shutdown()
     for (auto& task : queued) {
         RenderResult result = makeErrorResult(RenderErrorCode::shutdown, "renderer shut down");
         result.timing.totalMs = elapsedMs(task.submittedAt);
-        deliver(task.handle, std::move(result));
+        deliver(task.handle, std::move(result), {});
     }
 
     for (auto& worker : workers_) {
@@ -132,14 +132,19 @@ void PostPipeline::workerMain()
             shuttingDown = shuttingDown_;
         }
 
-        RenderResult result = finalize(task, shuttingDown, rasterizer.get());
-        deliver(task.handle, std::move(result));
+        svg::SanitizeStats stats;
+        RenderResult result = finalize(task, shuttingDown, rasterizer.get(), &stats);
+        deliver(task.handle, std::move(result), stats);
     }
 }
 
-RenderResult PostPipeline::finalize(Task& task, bool shuttingDown, SvgRasterizer* rasterizer)
+RenderResult PostPipeline::finalize(Task& task,
+                                     bool shuttingDown,
+                                     SvgRasterizer* rasterizer,
+                                     svg::SanitizeStats* stats)
 {
     RenderResult result;
+    *stats = {};
     result.rendererVersion = task.raw.rendererVersion;
     result.timing.queueMs = task.raw.queueMs;
     result.timing.renderMs = task.raw.renderMs;
@@ -182,10 +187,15 @@ RenderResult PostPipeline::finalize(Task& task, bool shuttingDown, SvgRasterizer
     svg::Options svgOptions;
     svgOptions.foreground = task.request.theme.foreground;
     svgOptions.sanitize = config_.sanitize;
+    svgOptions.maxInputBytes = effectiveMaxOutput;
     const svg::Result normalized = svg::normalize(task.raw.svg, svgOptions);
+    *stats = normalized.dropped;
     if (!normalized.ok) {
-        result.error = RenderError{RenderErrorCode::internal,
-                                   "cannot normalize renderer output: " + normalized.error, false};
+        const RenderErrorCode code = normalized.errorCode == RenderErrorCode::none
+                                         ? RenderErrorCode::internal
+                                         : normalized.errorCode;
+        result.error = RenderError{code, "cannot normalize renderer output: " + normalized.error,
+                                   false};
         return finish();
     }
     result.svg = normalized.svg;
@@ -222,10 +232,10 @@ RenderResult PostPipeline::finalize(Task& task, bool shuttingDown, SvgRasterizer
     return finish();
 }
 
-void PostPipeline::deliver(JobHandle handle, RenderResult result)
+void PostPipeline::deliver(JobHandle handle, RenderResult result, svg::SanitizeStats stats)
 {
     if (sink_) {
-        sink_(handle, std::move(result));
+        sink_(handle, std::move(result), stats);
     }
 }
 

@@ -26,6 +26,7 @@ if(TARGET renderloom_runtime_thread)
 endif()
 
 renderloom_add_test(test_core SOURCES test_core.cpp)
+renderloom_add_test(test_svg_policy SOURCES test_svg_policy.cpp)
 
 if(TARGET renderloom_runtime_thread)
     renderloom_add_test(test_thread_runtime

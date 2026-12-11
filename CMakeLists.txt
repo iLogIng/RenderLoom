@@ -48,7 +48,7 @@ if(RENDERLOOM_ENABLE_THREAD_RUNTIME)
 endif()
 
 # ---------------------------------------------------------------------------
-# Core: types, errors, job table, SVG normalization, post-processing and the
+# Core: types, errors, job table, SVG parsing/policy/normalization, post-processing and the
 # renderer facade. No JavaScript engine, no Qt, no raster dependency.
 # ---------------------------------------------------------------------------
 add_library(renderloom_core STATIC
@@ -68,6 +68,15 @@ target_include_directories(renderloom_core
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+# Vendored XML implementation is compiled as an object library so its warnings
+# and include paths never leak into the public core target.
+add_library(renderloom_pugixml OBJECT third_party/pugixml/pugixml.cpp)
+target_include_directories(renderloom_pugixml PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+target_compile_definitions(renderloom_pugixml PRIVATE PUGIXML_NO_EXCEPTIONS)
+target_sources(renderloom_core PRIVATE $<TARGET_OBJECTS:renderloom_pugixml>)
+
+target_compile_definitions(renderloom_core PRIVATE PUGIXML_NO_EXCEPTIONS)
 target_link_libraries(renderloom_core PUBLIC Threads::Threads)
 target_link_libraries(renderloom_core PRIVATE renderloom_warnings)
 
