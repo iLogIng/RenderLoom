@@ -10,7 +10,7 @@
 - 版本：0.1.0，spike 实现与接口化重构阶段；API 未冻结。
 - 桌面 Linux 已有构建、测试与基准证据；Android 证据缺失；Windows 未验证。
 - RenderLoom 不是 locvas、SoulsEngine 或任何聊天客户端的一部分。
-- 当前重点：R1 使能 / R3 分发；R2 已完成。
+- 当前重点：R1 外部验证 / R3 CI；R2 已完成。
 - 允许为了接口纪律重构，但不允许无说明地改变公开契约。
 
 ## 一、文档权威与变更流程
@@ -255,8 +255,7 @@ clangd --check=include/renderloom/Renderer.hpp
 ## 十四、当前缺口
 
 - Android NDK/JNI 证据缺失。
-- 没有 install/export 和 `find_package(RenderLoom)`。
 - 线程运行时无崩溃隔离。
 - 没有缓存、背压、空闲 worker 退出。
 - SVG 策略不是通用白名单或沙箱（仅覆盖 renderer 产物）。
-- 没有 CI；测试与基准目前在本地执行。
+- CI workflow 已加入，但尚未首次运行；测试与基准目前仍先本地验证。

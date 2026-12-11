@@ -1,0 +1,226 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-only:
+    name: core-only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: cmake --preset core-only
+      - name: Build
+        run: cmake --build --preset core-only
+      - name: Test
+        run: ctest --preset core-only --output-on-failure
+
+  svg-only:
+    name: svg-only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Cache QuickJS
+        uses: actions/cache@v4
+        with:
+          path: third_party/quickjs-ng
+          key: quickjs-ng-d7215b0ad3fc2c562e8317fd9bca058fd4863804
+      - name: Fetch QuickJS
+        run: tools/fetch-deps.sh
+      - name: Build renderer bundles
+        run: tools/build-renderers.sh
+      - name: Verify bundle manifests
+        run: python3 tools/verify-bundles.py
+      - name: Configure
+        run: cmake --preset svg-only
+      - name: Build
+        run: cmake --build --preset svg-only
+      - name: Test
+        run: ctest --preset svg-only --output-on-failure
+
+  dev-full:
+    name: dev-full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+      - name: Install Qt and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev
+      - name: Build and install LunaSVG
+        run: tools/ci/install-lunasvg.sh
+      - name: Cache QuickJS
+        uses: actions/cache@v4
+        with:
+          path: third_party/quickjs-ng
+          key: quickjs-ng-d7215b0ad3fc2c562e8317fd9bca058fd4863804
+      - name: Fetch QuickJS
+        run: tools/fetch-deps.sh
+      - name: Build renderer bundles
+        run: tools/build-renderers.sh
+      - name: Verify bundle manifests
+        run: python3 tools/verify-bundles.py
+      - name: Configure
+        run: cmake --preset dev
+      - name: Build
+        run: cmake --build --preset dev
+      - name: Test
+        run: ctest --preset dev --output-on-failure
+
+  release-install:
+    name: release-install
+    runs-on: ubuntu-24.04
+    needs: dev-full
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+      - name: Install Qt and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev
+      - name: Build and install LunaSVG
+        run: tools/ci/install-lunasvg.sh
+      - name: Cache QuickJS
+        uses: actions/cache@v4
+        with:
+          path: third_party/quickjs-ng
+          key: quickjs-ng-d7215b0ad3fc2c562e8317fd9bca058fd4863804
+      - name: Fetch QuickJS
+        run: tools/fetch-deps.sh
+      - name: Build renderer bundles
+        run: tools/build-renderers.sh
+      - name: Verify bundle manifests
+        run: python3 tools/verify-bundles.py
+      - name: Configure release
+        run: cmake --preset release
+      - name: Build release
+        run: cmake --build --preset release
+      - name: Install
+        run: cmake --install build/release --prefix "$PWD/build/install"
+      - name: Smoke-test installed CLI
+        run: |
+          build/install/bin/renderloom render --kind math --source 'x^2' --json >/dev/null
+          build/install/bin/renderloom render --kind mermaid \
+            --source $'flowchart LR\nA-->B' --json >/dev/null
+      - name: Build external consumer
+        run: |
+          mkdir -p build/consumer
+          cat > build/consumer/CMakeLists.txt <<'CONSUMER_CMAKE'
+          cmake_minimum_required(VERSION 3.21)
+          project(RenderLoomConsumer LANGUAGES CXX)
+          set(CMAKE_CXX_STANDARD 20)
+          set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          find_package(RenderLoom CONFIG REQUIRED COMPONENTS core runtime-thread)
+          add_executable(consumer main.cpp)
+          target_link_libraries(consumer PRIVATE renderloom::runtime-thread)
+          CONSUMER_CMAKE
+          cat > build/consumer/main.cpp <<'CONSUMER_MAIN'
+          #include <renderloom/Renderer.hpp>
+          #include <renderloom/ThreadRuntime.hpp>
+          #include <fstream>
+          #include <iostream>
+          #include <iterator>
+          #include <memory>
+          #include <string>
+
+          static std::string readFile(const std::string& path)
+          {
+              std::ifstream in(path, std::ios::binary);
+              return std::string(std::istreambuf_iterator<char>(in),
+                                 std::istreambuf_iterator<char>());
+          }
+
+          int main(int argc, char** argv)
+          {
+              if (argc < 2) {
+                  return 2;
+              }
+              const std::string dir = argv[1];
+              std::string error;
+
+              renderloom::ThreadRuntimeConfig math;
+              math.kind = renderloom::Kind::math;
+              math.embeddedBundle = readFile(dir + "/mathjax-embed.mjs");
+              auto mathRuntime = renderloom::createThreadRuntime(math, &error);
+              if (!mathRuntime) {
+                  std::cerr << error << "\n";
+                  return 1;
+              }
+
+              renderloom::ThreadRuntimeConfig mermaid;
+              mermaid.kind = renderloom::Kind::mermaid;
+              mermaid.embeddedBundle = readFile(dir + "/mermaid-embed.mjs");
+              auto mermaidRuntime = renderloom::createThreadRuntime(mermaid, &error);
+              if (!mermaidRuntime) {
+                  std::cerr << error << "\n";
+                  return 1;
+              }
+
+              renderloom::RendererConfig config;
+              config.mathRuntime = std::move(mathRuntime);
+              config.mermaidRuntime = std::move(mermaidRuntime);
+              auto renderer = renderloom::createRenderer(std::move(config), &error);
+              if (!renderer) {
+                  std::cerr << error << "\n";
+                  return 1;
+              }
+
+              renderloom::RenderRequest request;
+              request.kind = renderloom::Kind::math;
+              request.source = "x^2";
+              const auto result = renderer->renderSync(std::move(request));
+              renderer->shutdown();
+              if (!result.ok) {
+                  std::cerr << result.error.message << "\n";
+                  return 1;
+              }
+              std::cout << "ok " << result.svg.size() << " bytes\n";
+              return 0;
+          }
+          CONSUMER_MAIN
+          cmake -S build/consumer -B build/consumer/build -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/build/install"
+          cmake --build build/consumer/build
+          build/consumer/build/consumer "$PWD/build/install/share/renderloom/bundles"
+      - name: Package install tree
+        run: tar -czf build/renderloom-install.tar.gz -C build/install .
+      - name: Upload install artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: renderloom-install
+          path: |
+            build/renderloom-install.tar.gz
+            js/dist/manifest.json
+          if-no-files-found: error

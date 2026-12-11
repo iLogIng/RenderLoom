@@ -183,7 +183,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 ### R3 分发与接入
 
 - `install/export` 是独立仓库消费 RenderLoom 的前提；
-- CI 至少覆盖 Linux 构建、测试与 bundle 构建；
+- CI 初始 workflow 已加入（`.github/workflows/ci.yml`）；首次远端运行后固定为 required checks；
 - Release 产物：CLI、`js/dist`、manifest、许可证材料；
 - 预构建 bundle 让 C++ 用户无需 Node.js；
 - C ABI 暂缓，避免在 API 冻结前承诺跨语言 ABI。

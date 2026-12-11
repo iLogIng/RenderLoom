@@ -88,6 +88,6 @@ thread-only 测量（2026-12-11；吞吐为单次复测，冷启动/RSS 为 2026
 thread-only 的改动面、测试策略与实施顺序见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 
 1. **R1 外部验证**：内部 install/export 已完成；等待 `rich-text-render` 的 M0/M1 验证；
-2. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
+2. R3：首次运行并稳定 Linux CI；预构建 bundle/CLI 与 manifest；
 3. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
 4. 可选缓存接口、空闲 worker 退出。

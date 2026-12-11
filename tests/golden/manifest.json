@@ -12,59 +12,195 @@
   "runtime": "quickjs-ng-0.18.0",
   "goldens": {
     "math": {
+      "align.tex.svg": {
+        "sha256": "6a628f66c641faa98ff40bb0b835ef7b99a529906fc056f3fae9aa49731fc0dc",
+        "size": 5509
+      },
+      "arrays.tex.svg": {
+        "sha256": "a5e043869186b39ecc3932722a0057a8a7934ec0b32182a6a7313dde8fff2cdf",
+        "size": 3150
+      },
+      "calculus.tex.svg": {
+        "sha256": "34c5f3d3a92f4b97c7e062bfe64891d79330ce77b84cd8c8830ed3fa5749f1f2",
+        "size": 11148
+      },
       "cases.tex.svg": {
-        "sha256": "facb61dddb43ee6ec7660df2d618237ace7fb5082376fed5d6a02d98cfb62fef",
-        "size": 8475
+        "sha256": "d3522f10e192205b2fe20515fa9425a804e58f9c470185e655d843bd42ce11d2",
+        "size": 8278
       },
       "cjk.tex.svg": {
-        "sha256": "2cd34a6df4362383e204104f48db17c1ad9ce9e0a158ca3aeebf99383ad90001",
-        "size": 4438
+        "sha256": "4cd7fbda086354e8172c7021042ffb7360c9444ae236af1dbf81e90ae3295a04",
+        "size": 4380
+      },
+      "formatting.tex.svg": {
+        "sha256": "24493bcb5f62018cb8f687540064a8f508b518e3bbef7a18bafc095310288fc8",
+        "size": 7710
+      },
+      "fractions.tex.svg": {
+        "sha256": "d17f1839967eefaf9cc37c332d6e59c8fcf6299bda103b9d4a858d5988be04bf",
+        "size": 6408
+      },
+      "greek.tex.svg": {
+        "sha256": "8b1713e87a00077e0c27d71a4818f7c395ae5c758f66ebab909ef3dc2aeecaf3",
+        "size": 8178
       },
       "inline.tex.svg": {
-        "sha256": "778925da75a06057483a3196fd98af69c0b41be01110afd543018b50e7ad057e",
-        "size": 3746
+        "sha256": "4d2d8b5394b43620290bbad562b109ef6602c50f8e7784b935cbc603d6bba1d5",
+        "size": 3691
       },
       "integral.tex.svg": {
-        "sha256": "918a02291b342fb8e8194035151662ec6c39dd9958340947658fe095835b0b68",
-        "size": 7290
+        "sha256": "aaf0e7d1f4e6544bb2555ec671252a62c7de021e521062c79e3f00574c0b6173",
+        "size": 7168
+      },
+      "logic.tex.svg": {
+        "sha256": "556a9b1999531dc9c19f58dd040e11c44231e4d678668109c2ec26f65adcc809",
+        "size": 7696
       },
       "matrix.tex.svg": {
-        "sha256": "cf404a84af12ce93aec7837dbf70485f1acf034ed1b08eb79f952d3e190a5bc6",
-        "size": 8684
+        "sha256": "0fc8dffa2656362824e2bce19092f445ed869b603079672c7df346e4f4548b54",
+        "size": 8512
       },
       "quadratic.tex.svg": {
-        "sha256": "84f45fbf3c2bd409766586175f7e1fb68522d83c7b242fe1a455aabdece4fd76",
-        "size": 6140
+        "sha256": "784b631963a7316b182b88e673246a16bea93eecb69cc34af857e016149b6302",
+        "size": 6022
       },
       "series.tex.svg": {
-        "sha256": "fe1af88dbfc40ff30fda06649200520093f4d7413532d37549ffbfe9f0fb0504",
-        "size": 12059
+        "sha256": "a56e23a226895611ebe6ea7c65a5d5b5695a48cc9feefc5fafd23868dc372ba0",
+        "size": 11841
+      },
+      "text.tex.svg": {
+        "sha256": "50ba71427b5856d6624e682ac476e2c8615fbcbab1ba5dbeca6a9950b666553b",
+        "size": 11907
       }
     },
     "mermaid": {
+      "agentflow.mmd.svg": {
+        "sha256": "b2bc9de508024c994ba694410af952a8601f6890812e9cfe6ac40938f4e8bca8",
+        "size": 1213
+      },
+      "architecture.mmd.svg": {
+        "sha256": "550b8a094968389abe36761f1cf11ecddc342db0c22fceb34a06e9299d116649",
+        "size": 3981
+      },
+      "block.mmd.svg": {
+        "sha256": "609fb12f090f4cd6351b61d7efeb154d72eae3b93c978ec03971995dbda35c37",
+        "size": 1292
+      },
+      "c4.mmd.svg": {
+        "sha256": "39ee4311040c1368f934494c7ce5b51d8ab1363a35075fd234b3e4eb6a09a3e6",
+        "size": 2147
+      },
       "class.mmd.svg": {
-        "sha256": "b97f155e6bc8e08fa9749674545eb39d5bd2bd77093ef26b285fb928576a56ea",
-        "size": 2522
+        "sha256": "2661eea30bf39e23faf22974cdf8c5a64bc1379caa91811cc34b03c36f023d9c",
+        "size": 2519
+      },
+      "cynefin.mmd.svg": {
+        "sha256": "b9948e1088cd92bb0d2fce945fa49b7813fbf2cfe7fa252e5d673dd3e55cd944",
+        "size": 6282
+      },
+      "er.mmd.svg": {
+        "sha256": "406f8ee0b323e517e3e290c3312a431c8e9f0ac693050e754aec86bcf03d8d55",
+        "size": 2853
+      },
+      "eventmodeling.mmd.svg": {
+        "sha256": "7ca5c2f1a7522cc97939ac41dc9b2f7fdde35a3dd2b9d345377bc8f7188e0fb3",
+        "size": 3257
       },
       "flowchart.mmd.svg": {
-        "sha256": "03fca2660bf4de7bfa12f6cbdeeef1a70ce13773f9742b5339aadc301c4a989f",
-        "size": 3130
+        "sha256": "587469f8aeff42a9b87a433b2145462218df8cbe035681c1a2be151599e7eed8",
+        "size": 3118
       },
       "gantt.mmd.svg": {
-        "sha256": "9bbbcf9a0a9e72bec712f5eacbbc23853a82969202e33be4b826e6b004e35467",
+        "sha256": "cb011f8d704487c04c08dae1c3dede03870f774e389b43a6ef1c13bec0b30bd0",
         "size": 4252
       },
+      "gitgraph.mmd.svg": {
+        "sha256": "aa6c19da28151741fe34f4c1813438bf69c130a7ba7a6b4c904da8a7c11cb53f",
+        "size": 2907
+      },
+      "ishikawa.mmd.svg": {
+        "sha256": "0f8aaacc7beda86e6742fe066a2042774b33e34d71a09d36055887a9bf02fe59",
+        "size": 2479
+      },
+      "journey.mmd.svg": {
+        "sha256": "5e38b5437dcd18e21e004124a1f99cd45ffa9ea2e7542b9035d2c006e11105b1",
+        "size": 4478
+      },
+      "kanban.mmd.svg": {
+        "sha256": "c9ca01173025b4d6328b2e8971b78310a29d4ce7bf4f7b8924ec5134bf708146",
+        "size": 1532
+      },
+      "mindmap.mmd.svg": {
+        "sha256": "ac7f26d04819028218a3db1674580dab426137d79df009ef4e14dfd9b9ffa2e5",
+        "size": 3376
+      },
+      "packet.mmd.svg": {
+        "sha256": "eb9a0a534a8b248bd69c84e4a5bf97cc8c0c419e4235162e6958d465a216b4da",
+        "size": 1536
+      },
       "pie.mmd.svg": {
-        "sha256": "f48b4ba5f5db0c647fdaa299f6c2388d98eaeaf393170066b5f898b0e8998ab9",
+        "sha256": "14604f5bbf5c659632cbd3c06d7f868d45fae39f8a4a97d0b02b4541d01e7ae1",
         "size": 2082
       },
+      "quadrant.mmd.svg": {
+        "sha256": "09d361de32554a4e1ac2997c51af487dade72769186891044ead9c3882e42474",
+        "size": 2903
+      },
+      "radar.mmd.svg": {
+        "sha256": "f11a230fd262224de1dc2b835c1555c814221b7cfd1ad7bf11291b4117bfa583",
+        "size": 2899
+      },
+      "railroad.mmd.svg": {
+        "sha256": "d32c5832ad44fa9826b9d6960a248611e9cd7e7b01b2460cfb459f8dbb0cccf8",
+        "size": 2806
+      },
+      "requirement.mmd.svg": {
+        "sha256": "845d34ef43a566fa5ca72703415798287fa339497e80e1cb60bb8d64119ada0c",
+        "size": 1367
+      },
+      "sankey.mmd.svg": {
+        "sha256": "4484a757d553005c0b6299ff26dde4b5434ede70d88ae60fd452e019273b329c",
+        "size": 2569
+      },
       "sequence.mmd.svg": {
-        "sha256": "d744e42b6e8c8431aaf29a98fd4bdca3d1ab0d241aca4733ab62c4c12227227d",
-        "size": 4537
+        "sha256": "28702b6b2d59ab5716a8ac22b858b4b8236a859cfae41610bcfbec90e616e9a8",
+        "size": 4501
       },
       "state.mmd.svg": {
-        "sha256": "d1ea2bad577bd0eba7980e1ea2fbda4f5f43757f9837977cc40a0e65f700b61b",
-        "size": 4244
+        "sha256": "c7e28ff517bfc2d54c8fe5b14b823bcb0f0e95eb7b5ad291aafdb9a4ca8e1cac",
+        "size": 4226
+      },
+      "swimlane.mmd.svg": {
+        "sha256": "4d11efc87985e53978f0f95929a35e7cf8758bbf6016ceaa1f7c96ec3f509d4d",
+        "size": 2016
+      },
+      "timeline.mmd.svg": {
+        "sha256": "fb948d3413b7932d120ed8b526135050c3d6dbe0236c293721c4f9e6a6f5f805",
+        "size": 2759
+      },
+      "treemap.mmd.svg": {
+        "sha256": "b7ea8b188f4c084d80b23dc64bac0fc84cdf8a213a83e415eee294e6b6fa1374",
+        "size": 1472
+      },
+      "treeview.mmd.svg": {
+        "sha256": "734730231a3c8dc8ccb764759d112774a422425db5bf05f88f0ff7e1f75eca65",
+        "size": 1421
+      },
+      "usecase.mmd.svg": {
+        "sha256": "79f660cbbbb619216324e8bd46e781c3d9abccbe88ca78cb811303511512f1a7",
+        "size": 1785
+      },
+      "venn.mmd.svg": {
+        "sha256": "50c07376bc3348cbc2f89df2d0dc394eb96fb35dca2576c990f6710612b0ed6e",
+        "size": 1599
+      },
+      "wardley.mmd.svg": {
+        "sha256": "0083f2625ad229ad44ed6ffe822e60e8866425c7005ad469bda5d8093442a1db",
+        "size": 2590
+      },
+      "xychart.mmd.svg": {
+        "sha256": "f809215691a9b973722fa173557a5b75eaec9273de8b6a4289b6289a42c272a0",
+        "size": 4499
       }
     }
   },

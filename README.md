@@ -67,6 +67,7 @@ docs/ROADMAP.md           后续工程方向、里程碑与验收
 docs/THREAD_ONLY_REFACTOR.md  thread-only 重构记录、风险与实施顺序
 docs/decisions/            ADR；当前含 LunaSVG-only/TTC 后置决策
 docs/Install.md          安装、CMake package 与外部消费
+docs/CI.md               GitHub Actions 初始 CI
 docs/perf-render.md        冷启动与热路径性能方向
 docs/spike-report.md          spike 结论与测量
 ```
