@@ -123,6 +123,7 @@ if(RENDERLOOM_HAS_THREAD_RUNTIME)
             $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/third_party
             ${CMAKE_CURRENT_SOURCE_DIR}/third_party/quickjs-ng)
     target_link_libraries(renderloom_runtime_thread
         PUBLIC renderloom_core
