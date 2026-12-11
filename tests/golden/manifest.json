@@ -71,13 +71,13 @@
   "bundles": {
     "mathjax": {
       "file": "mathjax-embed.mjs",
-      "sha256": "f7a32556624f9b1a6cbb56842fb3e0e616e65095584f5ebf2e5bb8c47c577f1a",
-      "size": 1816212
+      "sha256": "784de2c02b001d7e578865460a09af3bbbbf160f7c13301548d462969dfe4888",
+      "size": 1816141
     },
     "mermaid": {
       "file": "mermaid-embed.mjs",
-      "sha256": "26eb4a7bd0cb2db842772b2965407c1e88af2a84294639c52154261e9c0d1234",
-      "size": 2183429
+      "sha256": "9ed20e7919c31c2d73c29eb26c987e8f0bc265db3ae9e87f71078ff370a80a29",
+      "size": 2183358
     }
   }
 }

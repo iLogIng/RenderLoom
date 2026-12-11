@@ -20,7 +20,7 @@ src/runtime/LanePool.{hpp,cpp}          lane 调度
 src/runtime/Engine.hpp                  JsEngine 内部接口
 src/runtime/thread/ThreadRuntime.cpp    RuntimeEnv 实现
 src/runtime/thread/QuickJsEngine.{hpp,cpp}
-src/core/WorkerProtocol.{hpp,cpp}       JSON 请求/响应编解码
+src/core/JsBridge.{hpp,cpp}            线程内 JSON 请求/响应编解码
 src/core/PostPipeline.{hpp,cpp}         SVG 规范化 + 光栅化 worker
 src/core/SvgDocument.{hpp,cpp}          SVG 归一化
 src/core/JobTable.{hpp,cpp}             句柄槽位表

@@ -58,7 +58,7 @@ add_library(renderloom_core STATIC
     src/core/Renderer.cpp
     src/core/SvgDocument.cpp
     src/core/Types.cpp
-    src/core/WorkerProtocol.cpp)
+    src/core/JsBridge.cpp)
 add_library(renderloom::core ALIAS renderloom_core)
 add_library(renderloom::renderer ALIAS renderloom_core)
 

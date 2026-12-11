@@ -1,6 +1,6 @@
 # THREAD_ONLY_REFACTOR：阶段性重构记录
 
-- Status: T1 completed（T2 待开始）
+- Status: T2 completed（T3 待开始）
 - Date: 2026-12-10
 - Scope: 删除内置 process runtime，保留 `RuntimeEnv`，把硬隔离移到宿主进程
 - Related: [`ROADMAP.md`](ROADMAP.md)、[`STATUS.md`](STATUS.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`PROTOCOL.md`](PROTOCOL.md)
@@ -103,15 +103,15 @@ Host process A (optional, outside the library)
 - 删除 `src/runtime/process/`；
 - 保留 `src/runtime/LanePool.*`、`src/runtime/Engine.hpp`；
 - 保留 `src/runtime/thread/ThreadRuntime.cpp`、`QuickJsEngine.*`；
-- `src/core/WorkerProtocol.*` 改为内部 JSON 桥接，删除 NDJSON 行 framing、
-  ready/shutdown 消息和进程专用字段；
+- `src/core/WorkerProtocol.*` 已改名为 `JsBridge.*`，删除 ready/shutdown/messageType
+  和进程专用字段；
 - 不改变后处理、SVG 规范化、JobTable 的主体逻辑。
 
 ### 5.3 JS / bundle
 
 - 删除 `js/src/worker-main.mjs`；
 - 删除 `js/src/entry-mathjax-worker.mjs`、`entry-mermaid-worker.mjs`；
-- 保留 `embed-main.mjs` 与 `handle-envelope.mjs`，去掉 shutdown/NDJSON 语义；
+- `embed-main.mjs` 使用 `handle-request.mjs`，去掉 shutdown/NDJSON 语义；
 - `js/build.mjs` 只构建 `*-embed.mjs`，移除 `qjs:std` 与 process variant；
 - 重新生成 `js/dist`；它仍是忽略产物。
 
@@ -214,12 +214,12 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 
 ### T2：收敛线程 JSON bridge
 
-- `WorkerProtocol` 改为内部 `JsBridge`；
-- 删除 ready/shutdown/NDJSON 命名与残留分支；
+- `WorkerProtocol` 已改为内部 `JsBridge`；
+- 已删除 ready/shutdown/messageType 与 JS shutdown 分支；
 - worker JS 入口已删除，只保留 embed bundle；
 - 重建 embed bundle。
 
-验收：thread 请求/响应、超时、取消、错误路径通过；bundle 只含 embed 变体。
+状态：已完成。验收：dev 6/6、golden 13/13；bundle 只含 embed 变体。
 
 ### T3：文档与测量
 

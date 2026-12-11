@@ -1,6 +1,5 @@
-// JSON envelope handling for the embedded runtime bridge. Parsing and
-// validation never throw: every failure becomes an error response so the host
-// can keep the channel alive.
+// JSON request handling for the embedded runtime bridge. Parsing and
+// validation never throw: every failure becomes an error response.
 
 import { ErrorCode, RenderError, toRenderError } from './errors.mjs';
 import { PROTOCOL_VERSION } from './versions.mjs';
@@ -42,7 +41,7 @@ function okResponse(id, svg, started) {
   };
 }
 
-export function createEnvelopeHandler(renderer, options = {}) {
+export function createRequestHandler(renderer, options = {}) {
   const runtimeVersion = options.runtimeVersion ?? 'unknown';
   let readyPromise = null;
 
@@ -72,9 +71,6 @@ export function createEnvelopeHandler(renderer, options = {}) {
     }
 
     const type = message.type;
-    if (type === 'shutdown') {
-      return null;
-    }
     if (type !== 'request') {
       return errorResponse(
         message.id,
@@ -122,22 +118,17 @@ export function createEnvelopeHandler(renderer, options = {}) {
   return {
     meta,
 
-    // Raw JSON input in, response object out. Returns null for shutdown.
-    async handleLine(line) {
+    // Raw JSON input in, response object out.
+    async handleRequest(json) {
       const started = Date.now();
       let message;
       try {
-        message = JSON.parse(line);
+        message = JSON.parse(json);
       } catch (error) {
         const messageText = error && error.message ? error.message : String(error);
         return errorResponse('', ErrorCode.invalidJson, messageText, started);
       }
       return dispatch(message, started);
-    },
-
-    // Pre-parsed message in, response object out. Returns null for shutdown.
-    async handleMessage(message) {
-      return dispatch(message, Date.now());
     },
 
     // For host-side exceptions that happen outside dispatch.

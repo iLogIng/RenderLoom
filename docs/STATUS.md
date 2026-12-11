@@ -36,6 +36,7 @@
 | 字体/换行 | LunaSVG/QtSvg 显式字体注册（文件/内存）；顶层 `\\`/`\newline` 容错选项 | `test_raster.cpp`、`test_thread_runtime.cpp` |
 | T0 | thread golden（13 fixtures）与线程故障用例 | `test_golden.cpp`、`tests/golden/`、`test_thread_runtime.cpp` |
 | T1 | 删除 process runtime/CLI/CMake/测试；thread-only 文档；保留 JSON bridge | `CMakePresets.json`、`tools/renderloom_cli.cpp` |
+| T2 | `WorkerProtocol` 收敛为 `JsBridge`，删除 ready/shutdown 残留 | `src/core/JsBridge.*`、`js/src/handle-request.mjs` |
 
 测试：`ctest --preset dev` 6/6 通过（约 2 s）；`svg-only` 4/4；
 `core-only` 1/1；`release` 构建通过。
@@ -85,8 +86,7 @@
 当前优先级、里程碑与验收见 [`ROADMAP.md`](ROADMAP.md)；
 thread-only 的改动面、测试策略与实施顺序见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 
-1. **T2 收尾**：把 `WorkerProtocol` 收敛为线程 JSON bridge，清理进程时代残留
-   的 ready/shutdown 命名与文档；保留 `RuntimeEnv`；
+1. **T3 收尾**：更新测量/文档，验证后删除 `archive/process-runtime`；
 2. R1 使能：install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
    外部 Qt 控件在 `rich-text-render` 中验证；
 3. R2：以 `third_party/pugixml` 做 DOM 解析与白名单；未知元素删除并继续；

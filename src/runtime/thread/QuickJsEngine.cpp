@@ -1,6 +1,6 @@
 #include "runtime/thread/QuickJsEngine.hpp"
 
-#include "core/WorkerProtocol.hpp"
+#include "core/JsBridge.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -178,7 +178,7 @@ bool QuickJsEngine::validateMeta(RenderError* error)
         return false;
     }
     const int protocolVersion = meta.value("protocolVersion", 0);
-    if (protocolVersion != protocol::kVersion) {
+    if (protocolVersion != jsbridge::kVersion) {
         error->code = RenderErrorCode::protocol_error;
         error->message = "unsupported protocol version " + std::to_string(protocolVersion);
         return false;
@@ -283,8 +283,8 @@ EngineResult QuickJsEngine::render(const RenderRequest& request, const std::atom
     emitted_.clear();
 
     // 编码的结果
-    const std::string line = protocol::encodeRequest(++requestId_, request);
-    if (line.size() > protocol::kMaxRequestBytes) {
+    const std::string line = jsbridge::encodeRequest(++requestId_, request);
+    if (line.size() > jsbridge::kMaxRequestBytes) {
         raw.error = RenderError{RenderErrorCode::invalid_request, "request exceeds the wire limit", false};
         return raw;
     }
@@ -344,10 +344,10 @@ EngineResult QuickJsEngine::render(const RenderRequest& request, const std::atom
     }
 
     // 响应
-    protocol::Response response;
+    jsbridge::Response response;
     std::string parseError;
     // 从结束任务中解码响应
-    if (!protocol::decodeResponse(emitted_, &response, &parseError)) {
+    if (!jsbridge::decodeResponse(emitted_, &response, &parseError)) {
         raw.error = RenderError{RenderErrorCode::protocol_error, parseError, false};
         broken_.store(true);
         return raw;

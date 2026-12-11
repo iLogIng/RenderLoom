@@ -1,10 +1,10 @@
-#include "core/WorkerProtocol.hpp"
+#include "core/JsBridge.hpp"
 
 #include <nlohmann/json.hpp>
 
 #include <limits>
 
-namespace renderloom::detail::protocol {
+namespace renderloom::detail::jsbridge {
 
 namespace {
 
@@ -37,7 +37,7 @@ Json themeObject(const MermaidTheme& theme)
 
 } // namespace
 
-// 编码请求 见协议docs/PROTOCOL.md
+// 编码线程内请求
 std::string encodeRequest(unsigned long long id, const RenderRequest& request)
 {
     Json params = Json::object();
@@ -65,26 +65,6 @@ std::string encodeRequest(unsigned long long id, const RenderRequest& request)
     return envelope.dump();
 }
 
-// 编码shutdown请求
-std::string encodeShutdown()
-{
-    return Json{{"type", "shutdown"}}.dump();
-}
-
-// 解析消息类型 见协议docs/PROTOCOL.md
-std::string messageType(std::string_view line)
-{
-    Json object;
-    if (!parseObject(line, &object)) {
-        return {};
-    }
-    const auto it = object.find("type");
-    if (it == object.end() || !it->is_string()) {
-        return {};
-    }
-    return it->get<std::string>();
-}
-
 // 错误码转换
 RenderErrorCode errorCodeFromWorkerCode(std::string_view code)
 {
@@ -106,48 +86,7 @@ RenderErrorCode errorCodeFromWorkerCode(std::string_view code)
     return RenderErrorCode::internal;
 }
 
-// 解码完成
-bool decodeReady(std::string_view line, ReadyInfo* info, std::string* error)
-{
-    // 接收JSON对象
-    Json object;
-    if (!parseObject(line, &object)) {
-        *error = "ready message is not a JSON object";
-        return false;
-    }
-    if (!object.contains("protocolVersion") || !object["protocolVersion"].is_number_integer()) {
-        *error = "ready message has no protocolVersion";
-        return false;
-    }
-    if (!object.contains("worker") || !object["worker"].is_string()) {
-        *error = "ready message has no worker name";
-        return false;
-    }
-    if (!object.contains("capabilities") || !object["capabilities"].is_array()) {
-        *error = "ready message has no capabilities";
-        return false;
-    }
-
-    // 按协议docs/PROTOCOL.md接收字段信息
-    ReadyInfo parsed;
-    parsed.protocolVersion = object["protocolVersion"].get<int>();
-    parsed.worker = object["worker"].get<std::string>();
-    if (object.contains("rendererVersion") && object["rendererVersion"].is_string()) {
-        parsed.rendererVersion = object["rendererVersion"].get<std::string>();
-    }
-    if (object.contains("runtimeVersion") && object["runtimeVersion"].is_string()) {
-        parsed.runtimeVersion = object["runtimeVersion"].get<std::string>();
-    }
-    for (const auto& capability : object["capabilities"]) {
-        if (capability.is_string()) {
-            parsed.capabilities.push_back(capability.get<std::string>());
-        }
-    }
-    *info = std::move(parsed);
-    return true;
-}
-
-// 解码协议响应 docx/PROTOCOL.md
+// 解析线程内响应
 bool decodeResponse(std::string_view line, Response* response, std::string* error)
 {
     Json object;
@@ -227,4 +166,4 @@ bool decodeResponse(std::string_view line, Response* response, std::string* erro
     return true;
 }
 
-} // namespace renderloom::detail::protocol
+} // namespace renderloom::detail::jsbridge

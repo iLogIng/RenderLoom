@@ -230,7 +230,8 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - T0 已完成：thread golden（13 fixtures）与线程故障测试；
 - T1 已完成：删除 process 公开接口/实现、CLI 选项、CMake target、process 测试；
   删除 process worker JS；保留 `RuntimeEnv` 与线程 JSON bridge；
-- T2 待开始：收敛 `WorkerProtocol` 的 ready/shutdown/NDJSON 命名与文档；
+- T2 已完成：`WorkerProtocol` 收敛为 `JsBridge`，删除 ready/shutdown/messageType
+  与 shutdown 分支；线程 JSON bridge 保留；
 - T3：更新剩余测量/文档，验证后删除 `archive/process-runtime`。
 
 约束：

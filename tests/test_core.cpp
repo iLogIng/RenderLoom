@@ -1,6 +1,6 @@
 #include "test_support.h"
 
-#include "core/WorkerProtocol.hpp"
+#include "core/JsBridge.hpp"
 #include "renderloom/Handle.hpp"
 #include "renderloom/Types.hpp"
 #include "core/SvgDocument.hpp"
@@ -14,7 +14,7 @@
 
 using namespace renderloom;
 
-namespace protocol = renderloom::detail::protocol;
+namespace jsbridge = renderloom::detail::jsbridge;
 namespace svg = renderloom::detail::svg;
 
 namespace {
@@ -128,7 +128,7 @@ void testRequestEncoding()
     math.kind = Kind::math;
     math.source = "x^2\n+1";
     math.display = false;
-    const std::string mathLine = protocol::encodeRequest(7, math);
+    const std::string mathLine = jsbridge::encodeRequest(7, math);
     const auto mathJson = nlohmann::json::parse(mathLine);
     CHECK_EQ(mathJson["type"].get<std::string>(), "request");
     CHECK_EQ(mathJson["id"].get<std::string>(), "7");
@@ -141,7 +141,7 @@ void testRequestEncoding()
     mermaid.source = "flowchart LR\nA-->B";
     mermaid.mermaidTheme.name = "dark";
     mermaid.mermaidTheme.variables["primaryColor"] = "#123456";
-    const auto mermaidJson = nlohmann::json::parse(protocol::encodeRequest(8, mermaid));
+    const auto mermaidJson = nlohmann::json::parse(jsbridge::encodeRequest(8, mermaid));
     CHECK_EQ(mermaidJson["params"]["theme"].get<std::string>(), "dark");
     CHECK_EQ(mermaidJson["params"]["themeVariables"]["primaryColor"].get<std::string>(),
              "#123456");
@@ -150,9 +150,9 @@ void testRequestEncoding()
 
 void testResponseDecoding()
 {
-    protocol::Response response;
+    jsbridge::Response response;
     std::string error;
-    CHECK(protocol::decodeResponse(
+    CHECK(jsbridge::decodeResponse(
         R"({"type":"response","id":"3","ok":true,"result":{"svg":"<svg/>"},"elapsedMs":12})",
         &response, &error));
     CHECK(response.ok);
@@ -160,33 +160,20 @@ void testResponseDecoding()
     CHECK_EQ(response.svg, "<svg/>");
     CHECK_EQ(response.elapsedMs, 12);
 
-    protocol::Response failure;
-    CHECK(protocol::decodeResponse(
+    jsbridge::Response failure;
+    CHECK(jsbridge::decodeResponse(
         R"({"type":"response","id":"4","ok":false,"error":{"code":"render_failed","message":"boom"}})",
         &failure, &error));
     CHECK(!failure.ok);
     CHECK_EQ(static_cast<int>(failure.error.code), static_cast<int>(RenderErrorCode::render_failed));
     CHECK_EQ(failure.error.message, "boom");
 
-    CHECK(!protocol::decodeResponse("not json", &response, &error));
-    CHECK(!protocol::decodeResponse(R"({"type":"response","id":"1","ok":true})", &response,
+    CHECK(!jsbridge::decodeResponse("not json", &response, &error));
+    CHECK(!jsbridge::decodeResponse(R"({"type":"response","id":"1","ok":true})", &response,
                                     &error));
-    CHECK(!protocol::decodeResponse(
+    CHECK(!jsbridge::decodeResponse(
         R"({"type":"response","id":"1","ok":true,"result":{"svg":"x"},"error":{}})", &response,
         &error));
-}
-
-void testReadyDecoding()
-{
-    protocol::ReadyInfo ready;
-    std::string error;
-    CHECK(protocol::decodeReady(
-        R"({"type":"ready","protocolVersion":1,"worker":"mathjax","rendererVersion":"3.2.2","runtimeVersion":"quickjs-ng-0.18.0","capabilities":["render"]})",
-        &ready, &error));
-    CHECK_EQ(ready.protocolVersion, 1);
-    CHECK_EQ(ready.worker, "mathjax");
-    CHECK_EQ(ready.capabilities.size(), 1u);
-    CHECK(!protocol::decodeReady(R"({"type":"ready"})", &ready, &error));
 }
 
 void testValidation()
@@ -257,7 +244,6 @@ int main()
     testSvgEntityPreservation();
     testRequestEncoding();
     testResponseDecoding();
-    testReadyDecoding();
     testValidation();
     testJobHandle();
     testThemeCacheKey();

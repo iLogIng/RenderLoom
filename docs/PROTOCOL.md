@@ -2,7 +2,7 @@
 
 - 版本：v1
 - 状态：thread runtime 内部使用
-- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`../src/core/WorkerProtocol.cpp`](../src/core/WorkerProtocol.cpp)
+- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`../src/core/JsBridge.cpp`](../src/core/JsBridge.cpp)
 
 ## 1. 范围
 
@@ -14,7 +14,7 @@
 - 没有行分隔、stdin/stdout 管道或子进程；
 - 请求由宿主直接调用 `globalThis.__renderloomRequest(jsonString)`；
 - 响应由 bundle 调用 `globalThis.__renderloomEmit(jsonString)` 返回；
-- 实现仍复用 `WorkerProtocol` 的请求/响应编解码函数。
+- 实现由 `src/core/JsBridge.*` 提供请求/响应编解码。
 
 ## 2. 请求
 
@@ -102,7 +102,7 @@ Mermaid 参数：
 
 曾经存在的 qjs 子进程 / NDJSON 线协议已删除。线程桥接保留 JSON 结构是为了：
 
-- 复用现有 `WorkerProtocol` 编解码与测试；
+- 复用现有 `JsBridge` 编解码与测试；
 - 保持请求/响应 schema 可调试；
 - 避免一次重构同时改变 bridge 与 runtime。
 

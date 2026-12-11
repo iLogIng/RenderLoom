@@ -5,7 +5,7 @@
 //
 // No qjs:std, no DOM, no filesystem, no timers.
 
-import { createEnvelopeHandler } from './handle-envelope.mjs';
+import { createRequestHandler } from './handle-request.mjs';
 
 function emit(payload) {
   const sink = globalThis.__renderloomEmit;
@@ -16,13 +16,13 @@ function emit(payload) {
 }
 
 export function installBridge(renderer) {
-  const handler = createEnvelopeHandler(renderer, { runtimeVersion: __RENDERLOOM_RUNTIME__ });
+  const handler = createRequestHandler(renderer, { runtimeVersion: __RENDERLOOM_RUNTIME__ });
 
   globalThis.__renderloomMeta = JSON.stringify(handler.meta);
 
-  globalThis.__renderloomRequest = function renderloomRequest(line) {
+  globalThis.__renderloomRequest = function renderloomRequest(json) {
     Promise.resolve()
-      .then(() => handler.handleLine(String(line)))
+      .then(() => handler.handleRequest(String(json)))
       .then((response) => {
         if (response !== null) {
           emit(response);

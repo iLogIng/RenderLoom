@@ -353,7 +353,7 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 
 ```
 include/renderloom/        公共头（CamelCase .hpp）
-src/core/                  门面、JobTable、PostPipeline、SvgDocument、WorkerProtocol
+src/core/                  门面、JobTable、PostPipeline、SvgDocument、JsBridge
 src/runtime/               公共 lane 调度
 src/runtime/thread/        QuickJS-ng 线程运行时
 src/raster/                LunaSVG / QtSvg adapter
