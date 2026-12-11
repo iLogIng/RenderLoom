@@ -1,7 +1,7 @@
 # Thread golden SVG
 
-这些文件是 **thread runtime** 对 `tests/fixtures` 的输出快照，用来替代删除
-process runtime 后的 process/thread parity。
+这些文件是 **thread runtime** 对 `tests/fixtures` 的输出快照，作为线程运行时的
+精确行为基线。
 
 - 生成/更新必须显式执行：
 

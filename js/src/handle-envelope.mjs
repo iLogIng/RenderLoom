@@ -1,6 +1,6 @@
-// NDJSON v1 envelope handling shared by the qjs process worker and the embedded
-// runtime bridge. Parsing and validation never throw: every failure becomes an
-// error response so the host can keep the channel alive.
+// JSON envelope handling for the embedded runtime bridge. Parsing and
+// validation never throw: every failure becomes an error response so the host
+// can keep the channel alive.
 
 import { ErrorCode, RenderError, toRenderError } from './errors.mjs';
 import { PROTOCOL_VERSION } from './versions.mjs';
@@ -122,7 +122,7 @@ export function createEnvelopeHandler(renderer, options = {}) {
   return {
     meta,
 
-    // Raw NDJSON line in, response object out. Returns null for shutdown.
+    // Raw JSON input in, response object out. Returns null for shutdown.
     async handleLine(line) {
       const started = Date.now();
       let message;

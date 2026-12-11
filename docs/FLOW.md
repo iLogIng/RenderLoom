@@ -3,8 +3,6 @@
 - Status: Active（描述当前实现）
 - Date: 2026-12-10
 - Scope: RenderLoom 的装配、提交、执行、后处理、取消、超时、崩溃恢复与关闭顺序
-- 方向：已确认 thread-only（见 `docs/ROADMAP.md` §6）；删除 process 后，本文的
-  process 流程章节需同步移除，thread 流程保留
 - Related: `docs/Interface/`、`docs/Implement/`、`docs/PROTOCOL.md`、`docs/ARCHITECTURE.md`、`DESIGN.md`、`docs/STATUS.md`
 
 > 本文件是 RenderLoom 的数据与过程图表化描述。它把接口契约、后端实现、线协议与
@@ -33,9 +31,9 @@
 
 ```mermaid
 flowchart TD
-    H["Host"] --> CFG["读取 bundle 文本 / 解析 qjs 路径与 worker 脚本"]
-    CFG --> M["createThreadRuntime 或 createProcessRuntime\nkind = math"]
-    CFG --> D["createThreadRuntime 或 createProcessRuntime\nkind = mermaid"]
+    H["Host"] --> CFG["读取 embed bundle 文本"]
+    CFG --> M["createThreadRuntime\nkind = math"]
+    CFG --> D["createThreadRuntime\nkind = mermaid"]
     M --> CR["createRenderer(RendererConfig)"]
     D --> CR
     CR --> V{"两个 runtime 非空，\n且 kind 与槽位一致？"}
@@ -51,7 +49,7 @@ flowchart TD
 - 两个 `RuntimeEnv` 的所有权移交给 `Renderer`，宿主之后不再使用它们。
 - `rasterizerFactory` 可为空：纯 SVG 请求照常，位图请求返回 `raster_unavailable`。
 - runtime 在装配阶段不启动 worker；lane 在首次取到任务时才创建执行宿主。
-- `createRenderer` 只校验 runtime 数量、kind 与基本参数，不预启动 qjs 或 QuickJS。
+- `createRenderer` 只校验 runtime 数量、kind 与基本参数，不预启动 QuickJS。
 
 ### 1.2 线程拓扑
 
@@ -187,7 +185,7 @@ stateDiagram-v2
 | 宿主输入 | `RenderRequest` | Host | 一次性快照；包含源码、主题、limits、raster 选项 |
 | 提交记录 | `JobTable::Slot` | Renderer | 保存请求、completion、control、提交时刻 |
 | 运行时输入 | `RenderRequest` | RuntimeEnv | 校验 kind 后进入 lane 队列 |
-| 线协议 | NDJSON v1 request | 执行宿主 | MathJax 带 `display`；Mermaid 带 `theme`/`themeVariables` |
+| 内部桥接 | JSON request | 执行宿主 | MathJax 带 `display`；Mermaid 带 `theme`/`themeVariables` |
 | 运行时输出 | `RuntimeResult` | RuntimeEnv | 未规范化的 SVG、错误、rendererVersion、queue/render 计时 |
 | 后处理输出 | `RenderResult` | PostPipeline | 规范化 SVG、可选 Bitmap、错误、完整计时 |
 | 宿主结果 | `RenderResult` | completion 线程 | 与上一步相同；取消可能在投递前改写 |
@@ -205,9 +203,9 @@ t3 = finalize 完成                 postProcessMs = t3 - t_finalize_start
 t4 = finalize 结束                 totalMs = t4 - t0
 ```
 
-- `totalMs` 包含被 lazy 启动的 qjs/QuickJS 初始化时间，也包含后处理排队时间；
+- `totalMs` 包含被 lazy 启动的 QuickJS 初始化时间，也包含后处理排队时间；
   因此 `totalMs >= queueMs + renderMs + postProcessMs`，不能假设等号成立。
-- `renderMs` 对两种运行时都来自 worker 自报的 `elapsedMs`；进程运行时缺失时用宿主测量兜底。
+- `renderMs` 来自 worker 自报的 `elapsedMs`，缺失时用宿主测量兜底。
 
 ---
 
@@ -255,7 +253,7 @@ sequenceDiagram
     participant H as "host hooks"
 
     LP->>E: "render(request, cancelFlag)"
-    E->>E: "编码 NDJSON request（内部 requestId）"
+    E->>E: "编码 JSON request（内部 requestId）"
     E->>J: "__renderloomRequest(json)"
     loop 直到 emit / 超时 / 中断
         E->>E: "JS_ExecutePendingJob"
@@ -302,120 +300,9 @@ stateDiagram-v2
 
 ---
 
-## 4. 进程运行时内部流
+## 4. 后处理与光栅化
 
-### 4.1 启动与 ready 握手
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant LP as "lane"
-    participant PE as "ProcessEngine"
-    participant OS as "OS"
-    participant Q as "qjs worker"
-
-    LP->>PE: "start(readyTimeout)"
-    PE->>OS: "fork + setpgid + RLIMIT_AS/CPU + exec qjs --std worker.mjs"
-    OS->>Q: "子进程启动"
-    PE->>Q: "通过 stdin 保持连接"
-    loop 读取 stdout，直到 ready 或超时
-        Q-->>PE: "{\"type\":\"ready\", ...}"
-    end
-    PE->>PE: "校验 protocolVersion / worker / capabilities / rendererVersion"
-    alt 超时
-        PE->>OS: "SIGKILL 进程组"
-        PE-->>LP: "timeout"
-    else 不匹配
-        PE->>OS: "SIGKILL 进程组"
-        PE-->>LP: "protocol_error"
-    else 成功
-        PE-->>LP: "started = true"
-    end
-```
-
-- 管道全部 `CLOEXEC`；父进程侧 stdout/stderr 为非阻塞。
-- 子进程的 `stderr` 只写日志，不参与协议；按行转发到 `LogCallback`。
-- 若 `qjs` 路径、worker 脚本不可用，装配阶段就可能失败（脚本在工厂校验可读）。
-
-### 4.2 单请求执行
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant LP as "lane"
-    participant PE as "ProcessEngine"
-    participant Q as "qjs worker"
-
-    LP->>PE: "render(request, cancelFlag)"
-    PE->>Q: "写一行 NDJSON request（临时屏蔽并消费 SIGPIPE）"
-    loop poll(stdout, stderr, deadline, cancel)
-        alt stdout 有完整行
-            Q-->>PE: "{\"type\":\"response\", ...}"
-        else deadline 到期
-            PE->>Q: "SIGKILL 进程组"
-            PE-->>LP: "timeout"
-        else cancel 标志
-            PE->>Q: "SIGKILL 进程组"
-            PE-->>LP: "cancelled"
-        else 子进程退出/管道关闭
-            PE->>PE: "waitpid + 读取 stderr 尾部"
-            PE-->>LP: "runtime_crashed"
-        else stderr 可读
-            PE->>PE: "按行记录诊断"
-        end
-    end
-    PE->>PE: "decode response；校验 id"
-    PE-->>LP: "EngineResult"
-```
-
-- 同一子进程一次只处理一个请求；并发由多个 lane/进程提供。
-- 请求行超过 1 MiB 时宿主拒绝发送；响应超过配置上限时按协议错误/资源错误处理。
-- 任何超时、取消、崩溃、协议错误之后都执行 `reset()`：杀进程组、回收、关闭 fd。
-- 下一个任务重新 fork/exec，不复用损坏的 worker。
-
-### 4.3 失败与重启
-
-```mermaid
-flowchart TD
-    A["render()"] --> B{"写入成功？"}
-    B -- 否 --> X["runtime_crashed\nreset()"]
-    B -- 是 --> C{"读取结果"}
-    C -- 行 --> D{"decode + id 匹配？"}
-    D -- 否 --> Y["protocol_error\nreset()"]
-    D -- 是 --> E["返回结果"]
-    C -- 超时 --> F["timeout\nkill + reset"]
-    C -- 取消 --> G["cancelled\nkill + reset"]
-    C -- 关闭/退出 --> H["runtime_crashed\nreap + stderr 尾部 + reset"]
-    C -- 读错误 --> I["internal\nreset"]
-```
-
-### 4.4 关闭
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant R as "Renderer"
-    participant ENV as "ProcessRuntime"
-    participant LP as "LanePool"
-    participant PE as "ProcessEngine"
-    participant Q as "qjs worker"
-
-    R->>ENV: "shutdown()"
-    ENV->>LP: "shutdown()"
-    LP->>LP: "stopping = true；取走队列并回调 shutdown"
-    LP->>PE: "interrupt 正在执行的 lane"
-    PE->>Q: "SIGKILL 进程组"
-    LP->>LP: "join 所有 lane 线程"
-    LP-->>ENV: "完成"
-    ENV-->>R: "完成"
-    Note over PE,Q: lane 析构时 engine->shutdown()：\n写 shutdown、关 stdin、等待 1s、必要时 SIGKILL
-```
-
----
-
-## 5. 后处理与光栅化
-
-### 5.1 SVG 规范化
+### 4.1 SVG 规范化
 
 ```mermaid
 flowchart TD
@@ -437,7 +324,7 @@ flowchart TD
 - 其他内容按字节保留，不重新排版。
 - 规范化失败映射 `internal`（渲染器输出不可解析属于库/渲染器约定问题）。
 
-### 5.2 位图路径
+### 4.2 位图路径
 
 ```mermaid
 flowchart TD
@@ -456,7 +343,7 @@ flowchart TD
 - 位图失败的 `RenderResult` 仍可能带 `svg`，宿主可降级为 SVG 展示。
 - 取消发生在光栅化期间时，completion 线程会在投递前丢弃位图并改写为 `cancelled`。
 
-### 5.3 后处理失败矩阵
+### 4.3 后处理失败矩阵
 
 | 情况 | 结果码 | SVG 是否保留 |
 |---|---|---|
@@ -470,15 +357,15 @@ flowchart TD
 
 ---
 
-## 6. 取消、超时与关闭
+## 5. 取消、超时与关闭
 
-### 6.1 取消矩阵
+### 5.1 取消矩阵
 
 | 句柄/阶段 | `cancel` 返回 | 行为 | 回调结果 |
 |---|---|---|---|
 | 未接受/校验失败 | 不适用（无句柄） | 无任务 | 无回调 |
 | 队列中 | true | 从 lane 队列移除 | `cancelled`，立即 |
-| 执行中 | true | 设置取消标志；线程 interrupt / 进程杀进程组 | `cancelled` |
+| 执行中 | true | 设置取消标志；调用 QuickJS interrupt | `cancelled` |
 | 后处理中 | true | 设置取消标志；runtime 可能已返回 false | 投递前改写为 `cancelled`，丢弃位图 |
 | 已投递 | false | 槽位已释放、generation 已递增 | 无 |
 | 旧 generation/未知 index | false | 不匹配任何活动槽位 | 无 |
@@ -487,21 +374,18 @@ flowchart TD
 - `cancelAll()` 遍历当前活动句柄并逐个取消；不会等待完成。
 - 取消后的任务仍消耗一次完成回调，这是宿主释放资源的唯一信号。
 
-### 6.2 超时与崩溃矩阵
+### 5.2 超时与崩溃矩阵
 
 | 场景 | 执行宿主 | 结果码 | 恢复动作 |
 |---|---|---|---|
 | 请求超过 `limits.timeout`/配置默认 | thread | `timeout` | 销毁 context |
-| 请求超过 `limits.timeout`/配置默认 | process | `timeout` | 杀进程组 + reset |
 | ready 超过 `readyTimeout` | thread | `js_startup_failed` | 重试启动 |
-| ready 超过 `readyTimeout` | process | `timeout` | 杀进程组 + reset |
 | QuickJS 堆上限 | thread | `memory_limit` | 销毁 context |
-| qjs 子进程退出/管道关闭 | process | `runtime_crashed` | reap + reset |
-| ready/response 协议不匹配 | 两者 | `protocol_error` | 丢弃执行宿主 |
-| 线程内 QuickJS 原生崩溃 | thread | 无结果 | 宿主进程退出 |
-| 后处理超过 `maxOutputBytes` | 两者 | `result_too_large` | 丢弃 SVG |
+| bundle meta / response 不匹配 | thread | `protocol_error` | 丢弃 context |
+| QuickJS 原生崩溃 | thread | 无结果 | 宿主进程退出 |
+| 后处理超过 `maxOutputBytes` | thread | `result_too_large` | 丢弃 SVG |
 
-### 6.3 校验与队列拒绝
+### 5.3 校验与队列拒绝
 
 | 情况 | `submit` | 回调 | `renderSync` |
 |---|---|---|---|
@@ -511,7 +395,7 @@ flowchart TD
 | 正在 shutdown | 无效句柄 | 不调用 | 同上 |
 | runtime kind 不匹配 | 装配期拒绝；运行期防御性拒绝 | 不调用 | — |
 
-### 6.4 关闭顺序
+### 5.4 关闭顺序
 
 ```mermaid
 sequenceDiagram
@@ -540,14 +424,14 @@ sequenceDiagram
 ```
 
 - `shutdown` 幂等；重复调用等待第一次完成。
-- 关闭期间未完成的任务可能报告 `shutdown` 或 `cancelled`，取决于取消与管道竞争。
+- 关闭期间未完成的任务可能报告 `shutdown` 或 `cancelled`，取决于取消与执行时序。
 - 回调可能在 `shutdown` 调用线程之外（completion 线程）执行，但一定在
   `shutdown` 返回前完成。
 - 禁止在回调内调用 `shutdown` 或 `renderSync`；禁止在回调内销毁 `Renderer`。
 
 ---
 
-## 7. 生命周期与所有权时间线
+## 6. 生命周期与所有权时间线
 
 ```mermaid
 sequenceDiagram
@@ -578,40 +462,37 @@ sequenceDiagram
 | lane 任务副本 | `LanePool::submit` | LanePool | lane 完成后销毁 |
 | 后处理任务 | `PostPipeline::submit` | PostPipeline | worker finalize 后销毁 |
 | `JSContext` | lane 启动 | `QuickJsEngine` | reset/shutdown |
-| qjs 子进程 | lane 启动 | `ProcessEngine` | reset/shutdown |
 
 ---
 
-## 8. 确定性与双运行时对齐
+## 7. 确定性与 golden 回归
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant T as "test_parity"
-    participant PR as "process Renderer"
+    participant T as "test_golden"
     participant TR as "thread Renderer"
+    participant G as "tests/golden"
 
     loop 每个 fixture（math / mermaid）
-        T->>PR: "renderSync(fixture)"
-        PR-->>T: "SVG_process"
         T->>TR: "renderSync(fixture)"
-        TR-->>T: "SVG_thread"
-        alt SVG_process == SVG_thread
+        TR-->>T: "SVG"
+        T->>G: "读取对应 golden"
+        alt SVG == golden
             T->>T: "计数通过"
         else
             T->>T: "记录首个差异并失败"
         end
     end
-    T->>T: "要求至少 12 个 fixtures 通过"
+    T->>T: "要求 13 个 fixtures 通过"
 ```
 
-- MathJax 输出确定；Mermaid 使用 `deterministicIds`、固定 seed、`cssVariables=false`。
-- 两个运行时共享同一 bundle 与同一协议；差异只可能来自运行时环境或版本漂移。
-- parity 测试是接口重构后的行为护栏；13/13 逐字节一致。
+- MathJax 输出确定；Mermaid 使用 `deterministicIds`、固定 seed、`cssVariables=false`；
+- bundle 版本与 SHA-256 记录在 `tests/golden/manifest.json`；
+- golden 只能通过 `test_golden --update` 显式更新，CTest 只比较；
+- thread golden 是线程运行时的行为护栏。
 
----
-
-## 9. CLI 路径
+## 8. CLI 路径
 
 ```mermaid
 flowchart TD
@@ -619,9 +500,9 @@ flowchart TD
     B --> C{"--raster qtsvg？"}
     C -- 是 --> D["headless Qt：offscreen\n必要时回退 XDG 配置/缓存根"]
     C -- 否 --> E["跳过 Qt"]
-    D --> F["按 kind 读取 embed 文本或 worker 路径"]
+    D --> F["按 kind 读取 embed 文本"]
     E --> F
-    F --> G["createThreadRuntime / createProcessRuntime ×2"]
+    F --> G["createThreadRuntime ×2"]
     G --> H["createRenderer + 可选 rasterizerFactory"]
     H --> I{"command"}
     I -- render --> J["renderSync → SVG / PNG / JSON"]
@@ -638,20 +519,19 @@ flowchart TD
 
 ---
 
-## 10. 失败路径总表
+## 9. 失败路径总表
 
 | 失败点 | 发现者 | 结果码 | 宿主可做什么 |
 |---|---|---|---|
 | 请求校验失败 | Renderer | `invalid_request`/`source_too_large` | 修正输入 |
 | lane 队列满 | RuntimeEnv | 无效句柄 | 降低并发/稍后重试 |
-| bundle/qjs 启动失败 | RuntimeEnv | `js_startup_failed` | 检查资源与版本 |
-| ready 超时 | RuntimeEnv | `timeout`（process）/`js_startup_failed`（thread） | 检查启动成本 |
+| bundle 启动失败 | RuntimeEnv | `js_startup_failed` | 检查资源与版本 |
+| ready 超时 | RuntimeEnv | `js_startup_failed` | 检查启动成本 |
 | 渲染语法/排版错误 | renderer-js | `render_failed` | 显示源码或错误占位 |
 | 请求超时 | RuntimeEnv | `timeout` | 降低复杂度或提高上限 |
 | 取消 | Renderer/RuntimeEnv | `cancelled` | 丢弃结果 |
 | 关闭 | Renderer | `shutdown` | 停止使用该 renderer |
 | 线程 OOM | QuickJsEngine | `memory_limit` | 降低输入/提高上限 |
-| 进程崩溃 | ProcessEngine | `runtime_crashed` | 记录诊断，重试由宿主决定 |
 | 协议不匹配 | 执行宿主 | `protocol_error` | 升级/回滚 bundle |
 | SVG 不可解析 | PostPipeline | `internal` | 记录原始输出以便诊断 |
 | 输出超限 | PostPipeline | `result_too_large` | 简化输入 |
@@ -662,7 +542,7 @@ flowchart TD
 
 ---
 
-## 11. 当前实现的已知偏差
+## 10. 当前实现的已知偏差
 
 以下行为与接口文档的完整语义尚有差距，已记录在 `docs/STATUS.md`：
 
@@ -670,14 +550,13 @@ flowchart TD
    （执行宿主启动时固定）；请求级只应用 `timeout`、`maxSourceBytes` 与
    `maxOutputBytes`（后者只能收紧全局上限）。
 2. `PostPipeline` 的输入队列当前无上限；积压由 runtime lane 数量间接限制。
-3. 执行宿主没有空闲退出；qjs 子进程在 renderer 生命周期内常驻。
+3. 执行宿主没有空闲退出；QuickJS context 在 lane 生命周期内常驻。
 4. 回调抛出的异常被捕获并写日志，宿主无法感知自身回调失败。
 5. 线程运行时的 QuickJS 原生崩溃无法恢复，会终止宿主。
-6. 进程运行时仅 POSIX；Windows 没有执行宿主实现。
 
 ---
 
-## 12. 不在本文件
+## 11. 不在本文件
 
 - 字段定义与所有权契约：`docs/Interface/`；
 - 线协议字段、错误码映射与字节上限：`docs/PROTOCOL.md`；

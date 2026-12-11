@@ -7,7 +7,7 @@
 
 | 对象 | 创建者 | 所有者 | 释放 |
 |---|---|---|---|
-| `RuntimeEnv` | 宿主调用 `createThreadRuntime` / `createProcessRuntime` | 移交给 `Renderer` | `Renderer::shutdown` 与析构 |
+| `RuntimeEnv` | 宿主调用 `createThreadRuntime` | 移交给 `Renderer` | `Renderer::shutdown` 与析构 |
 | `Renderer` | 宿主调用 `createRenderer` | 宿主 | 宿主析构或 `shutdown` |
 | `SvgRasterizer` | 后处理 worker 调用 `rasterizerFactory` | 该 worker | worker 退出 |
 | 任务槽位 | `Renderer::submit` | `Renderer` | 结果投递后自动释放 |
@@ -21,7 +21,7 @@
   - 一个后处理池（默认 worker 数 = 两个 runtime 的 lanes 之和）；
   - 一个 completion 线程，串行投递宿主的回调；
   - 每个 runtime 的 lane 线程。
-- QuickJS 对象不跨线程；进程运行时只通过管道通信。
+- QuickJS 对象不跨线程；每个 lane 独占自己的 context。
 - 回调线程：**completion 线程**，不是提交线程，也不是 runtime lane 线程。
 
 ## 调用约束

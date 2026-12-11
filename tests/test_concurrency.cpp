@@ -1,19 +1,15 @@
 #include "test_support.h"
 
-#include "renderloom/ProcessRuntime.hpp"
 #include "renderloom/Renderer.hpp"
 #include "renderloom/ThreadRuntime.hpp"
 #include "runtime_support.h"
 
-#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <string>
-#include <thread>
 
-#if (defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)) \
-    || defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+#if defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
 
 using namespace renderloom;
 using namespace testsupport;
@@ -49,39 +45,12 @@ struct Collector {
     }
 };
 
-enum class Backend {
-    process,
-    thread,
-};
-
-std::unique_ptr<Renderer> makeRenderer(Backend backend,
-                                       const RuntimeOptions& options,
-                                       std::string* error)
-{
-    if (backend == Backend::thread) {
-#if defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
-        return makeThreadRenderer(options, nullptr, error);
-#else
-        (void)options;
-        *error = "thread runtime is not built";
-        return nullptr;
-#endif
-    }
-#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
-    return makeProcessRenderer(options, nullptr, error);
-#else
-    (void)options;
-    *error = "process runtime is not built";
-    return nullptr;
-#endif
-}
-
-void testParallelWorkers(Backend backend)
+void testParallelWorkers()
 {
     std::string error;
     RuntimeOptions options;
     options.lanes = 2;
-    auto renderer = makeRenderer(backend, options, &error);
+    auto renderer = makeThreadRenderer(options, nullptr, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;
@@ -108,12 +77,12 @@ void testParallelWorkers(Backend backend)
     renderer->shutdown();
 }
 
-void testCancelAll(Backend backend)
+void testCancelAll()
 {
     std::string error;
     RuntimeOptions options;
     options.lanes = 1;
-    auto renderer = makeRenderer(backend, options, &error);
+    auto renderer = makeThreadRenderer(options, nullptr, &error);
     CHECK(renderer != nullptr);
     if (!renderer) {
         return;
@@ -141,66 +110,11 @@ void testCancelAll(Backend backend)
     renderer->shutdown();
 }
 
-#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
-void testQueueBound()
-{
-    const std::string directory = makeWorkerDirectory("concurrency-hang", "worker_hang_mathjax.mjs");
-    RuntimeOptions options;
-    options.lanes = 1;
-    options.maxQueue = 2;
-
-    std::string error;
-    auto renderer = makeProcessRendererWithScripts(directory, options, &error);
-    CHECK(renderer != nullptr);
-    if (!renderer) {
-        return;
-    }
-
-    int accepted = 0;
-    int rejected = 0;
-    for (int i = 0; i < 6; ++i) {
-        const JobHandle handle
-            = renderer->submit(mathRequest("x"), [](JobHandle, RenderResult) {});
-        if (handle.valid()) {
-            ++accepted;
-        } else {
-            ++rejected;
-        }
-    }
-    CHECK_EQ(accepted + rejected, 6);
-    CHECK(accepted >= 1);
-    CHECK(rejected >= 1);
-    renderer->shutdown();
-}
-
-void testShutdownWithRunningJob()
-{
-    const std::string directory = makeWorkerDirectory("shutdown-hang", "worker_hang_mathjax.mjs");
-    RuntimeOptions options;
-    options.lanes = 1;
-
-    std::string error;
-    auto renderer = makeProcessRendererWithScripts(directory, options, &error);
-    CHECK(renderer != nullptr);
-    if (!renderer) {
-        return;
-    }
-    CHECK(renderer->submit(mathRequest("x"), [](JobHandle, RenderResult) {}).valid());
-    std::this_thread::sleep_for(std::chrono::milliseconds(150));
-
-    const auto start = std::chrono::steady_clock::now();
-    renderer->shutdown();
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                             std::chrono::steady_clock::now() - start)
-                             .count();
-    CHECK_MSG(elapsed < 5000, "shutdown took " + std::to_string(elapsed) + "ms");
-}
-
 void testMismatchedRuntimeKinds()
 {
     std::string error;
-    auto mathServingMermaid = processRuntime(Kind::mermaid, {}, &error);
-    auto mermaidServingMath = processRuntime(Kind::math, {}, &error);
+    auto mathServingMermaid = threadRuntime(Kind::mermaid, {}, &error);
+    auto mermaidServingMath = threadRuntime(Kind::math, {}, &error);
     CHECK(mathServingMermaid != nullptr);
     CHECK(mermaidServingMath != nullptr);
     if (!mathServingMermaid || !mermaidServingMath) {
@@ -215,33 +129,17 @@ void testMismatchedRuntimeKinds()
     CHECK(error.find("wrong renderer kind") != std::string::npos);
 }
 
-#endif // process runtime helpers
-
 } // namespace
 
 int main()
 {
-#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
-    {
-        if (!workerBundlesAvailable()) {
-            return skipTest("test_concurrency", "renderer bundles are not built");
-        }
-        testParallelWorkers(Backend::process);
-        testCancelAll(Backend::process);
-        testQueueBound();
-        testShutdownWithRunningJob();
-        testMismatchedRuntimeKinds();
+    if (!embeddedBundlesAvailable()) {
+        return skipTest("test_concurrency", "embedded bundles are not built");
     }
-#endif
-#if defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
-    {
-        if (!embeddedBundlesAvailable()) {
-            return skipTest("test_concurrency", "embedded bundles are not built");
-        }
-        testParallelWorkers(Backend::thread);
-        testCancelAll(Backend::thread);
-    }
-#endif
+
+    testParallelWorkers();
+    testCancelAll();
+    testMismatchedRuntimeKinds();
     return testResult("test_concurrency");
 }
 
@@ -249,7 +147,7 @@ int main()
 
 int main()
 {
-    return skipTest("test_concurrency", "no runtime component is built");
+    return skipTest("test_concurrency", "thread runtime component is not built");
 }
 
 #endif

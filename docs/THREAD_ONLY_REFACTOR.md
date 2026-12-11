@@ -1,9 +1,9 @@
 # THREAD_ONLY_REFACTOR：阶段性重构记录
 
-- Status: In progress（T0 完成，T1 待开始）
+- Status: T1 completed（T2 待开始）
 - Date: 2026-12-10
 - Scope: 删除内置 process runtime，保留 `RuntimeEnv`，把硬隔离移到宿主进程
-- Related: [`ROADMAP.md`](ROADMAP.md)、[`STATUS.md`](STATUS.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`PROTOCOL.md`](PROTOCOL.md)、[`Implement/ProcessRuntime.md`](Implement/ProcessRuntime.md)
+- Related: [`ROADMAP.md`](ROADMAP.md)、[`STATUS.md`](STATUS.md)、[`Interface/Runtime.md`](Interface/Runtime.md)、[`PROTOCOL.md`](PROTOCOL.md)
 
 > 本文件记录 thread-only 重构的基线、改动面、测试策略、风险与实施顺序。
 > 它不定义接口行为；接口以 `docs/Interface/` 为准，计划状态以 `docs/STATUS.md` 为准。
@@ -42,18 +42,13 @@
 - `master` 已包含 font fallback、顶层换行容错和决策文档；
 - 代码仍同时提供 thread 与 process 两种运行时；
 - `ctest --preset dev` 为 7/7；
-- T0 已建立 13 个 thread golden 与线程故障用例；此后测试为 8/8；
+- T0 已建立 13 个 thread golden 与线程故障用例；
+- T1 已删除 process 公开接口/实现、CLI/CMake/测试入口和 process worker JS；
 - 没有 install/export、CI、Android 证据；
 - R1（Qt 消费者）与 R2（SVG 策略）已延后，等待 thread-only 稳定。
 
-当前 process 实现是 Linux/POSIX 原生实现：
-
-- `fork`/`exec`/`pipe2`/`poll`/`waitpid`；
-- `setpgid` + 进程组 `SIGKILL`；
-- `RLIMIT_AS`/`RLIMIT_CPU`；
-- qjs 子进程 + NDJSON v1。
-
-它不是跨平台进程抽象，也不是 OS 沙箱。
+T1 删除的 process 实现曾是 Linux/POSIX 原生实现（fork/exec/pipe2、RLIMIT、
+进程组 kill、qjs + NDJSON）。它不是跨平台进程抽象，也不是 OS 沙箱。
 
 ## 3. 分支与历史
 
@@ -134,8 +129,7 @@ Host process A (optional, outside the library)
 - 删除测试对 process target/qjs 的依赖；
 - 删除临时选项 `RENDERLOOM_ENABLE_PROCESS_RUNTIME`；
 - `dev`/`release` 描述改为 thread runtime；
-- `svg-only` 保持 thread runtime、无 raster；T1 删除 process 后 CLI 默认 thread，
-  再恢复该 preset 的 CLI；
+- `svg-only` 保持 thread runtime、无 raster，并启用 CLI；
 - `core-only` 保持无 runtime、无 raster、无 CLI；
 - `test_cli_headless_qt` 的 target 条件改为 thread + qtsvg。
 
@@ -145,7 +139,7 @@ Host process A (optional, outside the library)
 |---|---|---|---|---|---|
 | `dev` | RelWithDebInfo | thread + process（T1 前） | LunaSVG + QtSvg | ON | ON |
 | `release` | Release | thread + process（T1 前） | LunaSVG + QtSvg | ON | OFF |
-| `svg-only` | RelWithDebInfo | thread | OFF | OFF（T1 后 ON） | ON |
+| `svg-only` | RelWithDebInfo | thread | OFF | ON | ON |
 | `core-only` | RelWithDebInfo | OFF | OFF | OFF | ON（core only） |
 
 ### 5.6 tests
@@ -166,7 +160,7 @@ Host process A (optional, outside the library)
 1. 用当前 thread runtime 生成 13 个 fixtures 的 SVG；
 2. 把 bundle 版本/hash 固定到 golden manifest；
 3. 新增 thread vs golden 的精确比较；
-4. 确认 process/thread parity 仍为 13/13；
+4. （T0 时）确认 process/thread parity 仍为 13/13；T1 已删除 parity。
 5. 再删除 process。
 
 Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接定位尺寸、颜色、
@@ -202,7 +196,7 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 - `tests/golden/manifest.json` 固定 embed bundle SHA-256 与 renderer 版本；
 - `tests/test_thread_runtime.cpp` 增加 bundle 启动失败、协议错误、运行中取消、
   shutdown 挂起任务等用例；原有 timeout/OOM/cancel 保留；
-- process/thread parity 仍保留，golden 已通过。
+- T0 时 parity 仍保留；T1 已删除 parity，thread golden 通过。
 
 验收：`ctest --preset dev` 8/8 通过。
 
@@ -210,17 +204,19 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 
 - 删除 `ProcessRuntime` 头/实现、CMake target、CLI 运行时选项；
 - 删除 process 测试与 worker fixtures；
+- 删除 process worker JS 入口，只保留 embed bundle；
 - 保留 `RuntimeEnv` 和 ThreadRuntime；
 - 删除临时 `RENDERLOOM_ENABLE_PROCESS_RUNTIME`；
 - `svg-only` 恢复 CLI，`core-only` 保持 core-only。
 
-验收：thread-only 构建与测试通过；无 process 符号/目标。
+状态：已完成。验收：dev 6/6、svg-only 4/4、core-only 1/1、release 构建通过；
+无 process 符号/目标。
 
-### T2：移除 NDJSON 与 worker bundle
+### T2：收敛线程 JSON bridge
 
 - `WorkerProtocol` 改为内部 `JsBridge`；
-- 删除 ready/shutdown/NDJSON framing；
-- 删除 worker JS 入口与 process variant；
+- 删除 ready/shutdown/NDJSON 命名与残留分支；
+- worker JS 入口已删除，只保留 embed bundle；
 - 重建 embed bundle。
 
 验收：thread 请求/响应、超时、取消、错误路径通过；bundle 只含 embed 变体。
@@ -239,7 +235,7 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 | 风险 | 处理 |
 |---|---|
 | 失去硬取消、崩溃隔离、RLIMIT | 文档明确；需要隔离的宿主用方式 A |
-| 失去 process/thread parity oracle | 先建立 thread golden |
+| 失去 process/thread parity oracle | 已由 T0 thread golden 替代 |
 | golden 随版本漂移 | 固定 bundle/manifest；更新 golden 必须显式 |
 | thread 故障覆盖不足 | 补 T0 的故障用例 |
 | `PROTOCOL.md` 是文档权威第 2 位 | 删除时同步更新 AGENTS 权威列表 |
@@ -252,7 +248,6 @@ Golden 建议保存完整 SVG，而不是只存 hash：出现差异时能直接�
 
 - `RuntimeIsolation::process` 是否保留：建议保留给宿主代理，仓库内只报告 thread；
 - `JsEngine`/`LanePool` 是否在后续折叠：本轮不做，保留测试缝；
-- T1 后 `svg-only` 是否恢复 CLI（默认 thread）；
 - golden 的存储格式与更新命令；
 - 是否 bump 版本（0.1.0 未冻结，可暂不 bump）；
 - 宿主 worker 进程示例放在哪个外部仓库/目录。

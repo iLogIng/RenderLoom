@@ -69,18 +69,11 @@ void testBackend(std::unique_ptr<SvgRasterizer> rasterizer)
 
 #endif
 
-#if (defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)) \
-    || defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+#if defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
 void testRendererRaster(std::function<std::unique_ptr<SvgRasterizer>()> factory)
 {
     std::string error;
-    std::unique_ptr<Renderer> renderer;
-
-#if defined(RENDERLOOM_TEST_HAS_PROCESS_RUNTIME) && defined(RENDERLOOM_TEST_QJS)
-    renderer = makeProcessRenderer({}, factory, &error);
-#elif defined(RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
-    renderer = makeThreadRenderer({}, factory, &error);
-#endif
+    auto renderer = makeThreadRenderer({}, factory, &error);
     CHECK_MSG(renderer != nullptr, error);
     if (!renderer) {
         return;

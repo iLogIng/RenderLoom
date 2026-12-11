@@ -1,7 +1,7 @@
 # Runtime
 
 > `include/renderloom/Runtime.hpp`
-> `include/renderloom/ThreadRuntime.hpp`、`include/renderloom/ProcessRuntime.hpp`
+> `include/renderloom/ThreadRuntime.hpp`
 > `namespace renderloom`
 
 ## 结构
@@ -52,13 +52,9 @@ public:
 ```cpp
 std::unique_ptr<RuntimeEnv> createThreadRuntime(const ThreadRuntimeConfig&,
                                                 std::string* error = nullptr);
-std::unique_ptr<RuntimeEnv> createProcessRuntime(const ProcessRuntimeConfig&,
-                                                 std::string* error = nullptr);
 ```
 
-`ThreadRuntimeConfig` 增加 `embeddedBundle`（模块源码文本）；
-`ProcessRuntimeConfig` 增加 `qjsPath`、`workerScriptPath`、`cpuLimitSeconds`、
-`maxStderrLineBytes`。
+`ThreadRuntimeConfig` 增加 `embeddedBundle`（模块源码文本）。
 
 ## 契约
 
@@ -66,8 +62,7 @@ std::unique_ptr<RuntimeEnv> createProcessRuntime(const ProcessRuntimeConfig&,
 - `submit` 在队列满或关闭时返回 false，且不产生回调；返回 true 时保证恰好一次完成。
 - `cancel` 对排队任务移除并立即完成；对执行中任务中断执行宿主；
   两种情况都由运行时回调一次 `cancelled`。
-- `shutdown` 取消所有任务、join 所有 lane、回收子进程；返回后不再调用完成回调。
-  幂等。
+- `shutdown` 取消所有任务、join 所有 lane；返回后不再调用完成回调。幂等。
 - `RuntimeResult::svg` 是渲染器原始输出，规范化由 `Renderer` 的后处理负责。
 - `queueMs` 从提交到 lane 领取任务，`renderMs` 是 worker 自报的 JS 渲染耗时。
 
@@ -75,18 +70,19 @@ std::unique_ptr<RuntimeEnv> createProcessRuntime(const ProcessRuntimeConfig&,
 
 ```cpp
 struct RuntimeCapabilities {
-    RuntimeIsolation isolation;   // process | thread
-    bool hardCancel;              // process=true，thread=false（协作式中断）
-    bool memoryLimit;             // 两者均为 true
+    RuntimeIsolation isolation;   // 内置运行时为 thread
+    bool hardCancel;              // 内置 thread 为 false（协作式中断）
+    bool memoryLimit;             // QuickJS 堆上限
     std::uint32_t maxConcurrentJobs;
 };
 ```
 
-宿主应读取 `capabilities()` 而不是假设两种后端等价。
+仓库内只提供 thread 实现；`RuntimeEnv` 仍是公开注入点，宿主可以提供自己的
+隔离代理并报告不同能力。
 
 ## 后端要点
 
 - 线程运行时：每 lane 一个 `JSRuntime`/`JSContext`；超时/取消通过 interrupt handler；
   失败后销毁 context；QuickJS 原生崩溃会杀死宿主进程。
-- 进程运行时：每 lane 一个 qjs 子进程，NDJSON v1；取消/超时杀进程组；
-  子进程受 `RLIMIT_AS`/`RLIMIT_CPU` 限制；仅 POSIX。
+- 需要崩溃/硬超时隔离的宿主应在独立进程中运行整个 `Renderer`，而不是依赖
+  `RuntimeEnv` 的进程内实现。

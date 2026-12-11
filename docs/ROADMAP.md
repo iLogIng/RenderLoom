@@ -32,7 +32,7 @@
 | R1 | Qt 消费者使能（外部实现）：thread 路径、install/export、bundle 注入 | P0 | 无 | RenderLoom 可被独立 CMake 工程消费；外部 M0/M1 有验证记录 |
 | R2 | SVG 策略与安全清洗（评估 pugixml） | P0 | 无 | 白名单策略 + 对抗测试；不宣称完整沙箱 |
 | R3 | 分发与接入门槛：install/export、CI、预构建 bundle/CLI | P1 | R1 的消费方式确定 | `find_package(RenderLoom)` 可用；CI 构建测试；Release 产物带 SHA-256 |
-| R4 | 性能与边界：Mermaid fixtures、qjs 字节码测量 | P1 | R1 的真实内容 | 边界用例通过；字节码收益有数据 |
+| R4 | 性能与边界：Mermaid fixtures、QuickJS 字节码测量 | P1 | R1 的真实内容 | 边界用例通过；字节码收益有数据 |
 | R5 | 平台：Android NDK 最小验证 → 外部 Qt for Android；Windows 走 thread | P2 | R1/R3 | 至少一个移动端真机证据；隔离由宿主进程负责 |
 | R6 | 文档、示例与对比基准 | P2 | R1 使能完成、外部控件可展示 | RenderLoom C++ 示例、README 演示、可复现对照数据 |
 
@@ -49,7 +49,7 @@ Markdown 预处理、文档构建和缓存路径不变。
 - 同一批 Markdown 文档在旧实现与新实现下生成等价的 block 数量与 SVG；
 - 深色/浅色、代码高亮、表格、列表、图片与链接行为不变；
 - 取消、主题切换、文件切换不会留下挂起任务；
-- 默认 thread；process 作为可选后端，不阻塞 M0；
+- 默认 thread；不依赖库内进程宿主；
 - 现有测试全部通过，新增一条 RenderLoom 适配器回归测试。
 
 ### M1（外部，rich-text-render）：抽出 Qt 控件模块
@@ -88,13 +88,13 @@ Markdown 预处理、文档构建和缓存路径不变。
 
 - NDK 交叉编译 `core + runtime-thread`；
 - 资产形式的 embed bundle 可加载；
-- 不启动 qjs 子进程即可渲染 MathJax/Mermaid；
+- 不依赖进程宿主即可渲染 MathJax/Mermaid；
 - 记录真机/模拟器冷启动、耗时与峰值内存；
 - 再评估外部 Qt for Android 控件集成。
 
 ### M4：按数据决策的优化
 
-- qjs 预编译字节码：只有在测量显示 bundle 解析占冷启动显著比例时实施；
+- QuickJS 预编译字节码：只有在测量显示 bundle 解析占冷启动显著比例时实施；
 - C ABI：只有在出现 Qt 以外的真实消费者时实施；
 - Windows 执行宿主：按需求评估，不与 Android 抢资源。
 
@@ -121,7 +121,7 @@ Markdown 预处理、文档构建和缓存路径不变。
 
 已确认的消费决策：
 
-- Qt 控件默认 **thread runtime**；process 作为可选后端；
+- Qt 控件默认 **thread runtime**；
 - 控件 request builder 默认 `wrapTopLevelLineBreaks = true`；
   RenderLoom 的 `RenderRequest` 默认仍为 `false`；
 - 控件继承 `QTextBrowser` 还是组合 `QWidget`，以及 bundle 用 qrc 还是外部
@@ -156,7 +156,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - `style`：只允许排版相关声明（至少保留 MathJax 的 `vertical-align`），
   拒绝 `url()`、`@import`、`expression`；
 - 禁止 `script`、事件属性、SMIL 动画；丢弃注释/PI；
-- 清理后仍保持尺寸、颜色、文本与 process/thread parity。
+- 清理后仍通过 thread golden。
 
 丢弃记录（已确认）：
 
@@ -170,7 +170,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 
 - 解析失败、超限、深层嵌套、实体/DOCTYPE、外部引用都有确定行为；
 - 对抗语料与回归测试入库；
-- 现有 fixtures、光栅对比与 parity 通过；
+- 现有 fixtures、光栅对比与 thread golden 通过；
 - 不把“白名单”宣传成完整沙箱。
 
 ### R3 分发与接入
@@ -186,7 +186,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - Mermaid 边界 fixtures：中英文混排、长标签、换行、嵌套 subgraph、边标签、
   特殊字符、空/错误输入、34 类图中的实际子集；
 - 同时验证 SVG 尺寸与位图文字是否截断；
-- qjs 字节码：先测量 `JS_Eval` 占比；字节码与 QuickJS 版本绑定，
+- QuickJS 字节码：先测量 `JS_Eval` 占比；字节码与 QuickJS 版本绑定，
   需要重建流程、manifest 与 Android 交叉生成；
 - 性能改动必须更新 `spikes/report.md` 的方法与数据。
 
@@ -194,10 +194,8 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 
 - Android：先最小 NDK 可执行程序，再外部 Qt for Android 控件；不先做完整 App；
 - 字体、APK 体积、冷启动、内存是验收项；
-- 目标形态是 thread-only：Windows/macOS 不再需要库内进程宿主；
-- 需要硬隔离的宿主按“方式 A”在独立进程中运行整个 `Renderer`，由宿主定义 IPC；
-- 若未来重新引入内置 process，再评估 `reproc`/`libuv`/`Boost.Process`；
-  `QProcess` 只适合 Qt 宿主，不作为核心依赖。
+- thread-only 已实施；Windows/macOS 不需要库内进程宿主；
+- 需要硬隔离的宿主在独立进程中运行整个 `Renderer`，由宿主定义 IPC。
 
 ### R6 文档与示例
 
@@ -225,25 +223,28 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - 远程渲染服务；
 - 以 RenderLoom 独立获取广泛外部采用为目标。
 
-## 6. 当前阶段：thread-only 重构
+## 6. 当前阶段：thread-only 收尾
 
-已确认方向（未开始实施）：
+状态：
 
-- 仓库内只保留 thread runtime；保留公开 `RuntimeEnv`，删除内置 process 实现；
-- 需要硬隔离的宿主在独立进程中运行整个 `Renderer`，由宿主定义 IPC；
-- 删除 qjs 子进程、`runtime-process`、`*-worker.mjs` 与 NDJSON 线协议；
-- 用 thread golden SVG 替代 process/thread parity。
+- T0 已完成：thread golden（13 fixtures）与线程故障测试；
+- T1 已完成：删除 process 公开接口/实现、CLI 选项、CMake target、process 测试；
+  删除 process worker JS；保留 `RuntimeEnv` 与线程 JSON bridge；
+- T2 待开始：收敛 `WorkerProtocol` 的 ready/shutdown/NDJSON 命名与文档；
+- T3：更新剩余测量/文档，验证后删除 `archive/process-runtime`。
 
-详细改动面、测试策略、风险与 T0–T3 实施顺序见
-[`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
+约束：
 
-分支约定：
-
-- `master`：thread-only 重构目标分支；
+- `master`：后续 T2 目标分支；
 - `archive/process-runtime`：双运行时快照，只备份、不合并、不提交；
-  重构稳定并完成验证后删除。
+- R1/R2 在 thread-only 收尾完成后重启。
 
-R1/R2 在 thread-only 验收通过前暂缓。
+详细记录见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
+
+后置决策：
+
+- 是否收敛为 LunaSVG 单一光栅后端、是否增加 TTC 提取器，见
+  [`decisions/ADR-0001-raster-backend.md`](decisions/ADR-0001-raster-backend.md)（Deferred）。
 
 ## 7. 文档分工
 

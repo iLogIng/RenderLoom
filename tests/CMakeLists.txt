@@ -11,11 +11,6 @@ function(renderloom_add_test name)
         RENDERLOOM_TEST_DIST="${CMAKE_SOURCE_DIR}/js/dist"
         RENDERLOOM_TEST_GOLDEN="${CMAKE_SOURCE_DIR}/tests/golden"
         ${T_DEFS})
-    if(TARGET qjs_exe)
-        target_compile_definitions(${name} PRIVATE
-            RENDERLOOM_TEST_QJS="$<TARGET_FILE:qjs_exe>")
-        add_dependencies(${name} qjs_exe)
-    endif()
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES
         SKIP_RETURN_CODE 77
@@ -25,38 +20,27 @@ endfunction()
 
 set(RUNTIME_TEST_LIBS "")
 set(RUNTIME_TEST_DEFS "")
-if(TARGET renderloom_runtime_process)
-    list(APPEND RUNTIME_TEST_LIBS renderloom_runtime_process)
-    list(APPEND RUNTIME_TEST_DEFS RENDERLOOM_TEST_HAS_PROCESS_RUNTIME)
-endif()
 if(TARGET renderloom_runtime_thread)
     list(APPEND RUNTIME_TEST_LIBS renderloom_runtime_thread)
     list(APPEND RUNTIME_TEST_DEFS RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
 endif()
 
 renderloom_add_test(test_core SOURCES test_core.cpp)
-renderloom_add_test(test_process_runtime
-    SOURCES test_process_runtime.cpp
-    LIBS ${RUNTIME_TEST_LIBS}
-    DEFS ${RUNTIME_TEST_DEFS})
-renderloom_add_test(test_thread_runtime
-    SOURCES test_thread_runtime.cpp
-    LIBS ${RUNTIME_TEST_LIBS}
-    DEFS ${RUNTIME_TEST_DEFS})
+
 if(TARGET renderloom_runtime_thread)
+    renderloom_add_test(test_thread_runtime
+        SOURCES test_thread_runtime.cpp
+        LIBS renderloom_runtime_thread
+        DEFS RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
     renderloom_add_test(test_golden
         SOURCES test_golden.cpp
         LIBS renderloom_runtime_thread
         DEFS RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
+    renderloom_add_test(test_concurrency
+        SOURCES test_concurrency.cpp
+        LIBS renderloom_runtime_thread
+        DEFS RENDERLOOM_TEST_HAS_THREAD_RUNTIME)
 endif()
-renderloom_add_test(test_parity
-    SOURCES test_parity.cpp
-    LIBS ${RUNTIME_TEST_LIBS}
-    DEFS ${RUNTIME_TEST_DEFS})
-renderloom_add_test(test_concurrency
-    SOURCES test_concurrency.cpp
-    LIBS ${RUNTIME_TEST_LIBS}
-    DEFS ${RUNTIME_TEST_DEFS})
 
 set(RASTER_LIBS ${RUNTIME_TEST_LIBS})
 set(RASTER_DEFS ${RUNTIME_TEST_DEFS})
@@ -77,7 +61,7 @@ endif()
 
 # Regression guard: the CLI must stay headless and must not need a writable
 # user config root (the sandboxed KDE theme path used to raise a modal dialog).
-if(TARGET renderloom_cli AND TARGET renderloom_runtime_process AND TARGET renderloom_raster_qtsvg)
+if(TARGET renderloom_cli AND TARGET renderloom_runtime_thread AND TARGET renderloom_raster_qtsvg)
     add_test(NAME test_cli_headless_qt
         COMMAND $<TARGET_FILE:renderloom_cli> render
             --kind mermaid

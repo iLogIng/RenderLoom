@@ -1,6 +1,6 @@
 // Embedded runtime bridge. The host evaluates this module inside its own
-// QuickJS context, then calls `globalThis.__renderloomRequest(line)` once per
-// NDJSON request and drains the pending job queue. Responses are delivered
+// QuickJS context, then calls `globalThis.__renderloomRequest(json)` once per
+// request and drains the pending job queue. Responses are delivered
 // through the host function `globalThis.__renderloomEmit(jsonString)`.
 //
 // No qjs:std, no DOM, no filesystem, no timers.

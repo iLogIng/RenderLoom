@@ -6,7 +6,7 @@
 ## 约定
 
 - 命名空间 `renderloom`，公开头文件位于 `include/renderloom/`，使用 `.hpp`；
-- 接口只使用标准 C++ 类型，不暴露 Qt、QuickJS、LunaSVG 或 qjs 类型；
+- 接口只使用标准 C++ 类型，不暴露 Qt、QuickJS、LunaSVG 类型；
 - 错误通过 `RenderError` / `RenderErrorCode` 返回，C++ 异常不跨越库边界；
 - 类接口是纯虚类，实例由工厂函数创建，具体实现位于 `src/`；
 - 每个接口文档写清：谁调用、谁拥有、何时回调、取消是否同步、shutdown 是否等待。

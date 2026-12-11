@@ -29,14 +29,13 @@ struct RenderError {
 | `unsupported_kind` | 运行时 | runtime 不服务该 kind | 否 |
 | `source_too_large` | 门面 / worker | 源码超过上限 | 否 |
 | `result_too_large` | 门面 / worker | SVG 超过上限 | 否 |
-| `js_startup_failed` | 运行时 | bundle 求值、qjs 启动、context 创建失败 | 视环境 |
+| `js_startup_failed` | 运行时 | bundle 求值、context 创建失败 | 视环境 |
 | `render_failed` | 渲染器 | MathJax/Mermaid 正常报告渲染失败（含 `<merror>`） | 否 |
 | `timeout` | 运行时 | 超过请求超时 | 否 |
 | `cancelled` | 门面 | 显式取消 | 否 |
 | `shutdown` | 门面 | 关闭过程中被取消 | 否 |
 | `memory_limit` | 线程运行时 | JS 堆上限触发 | 否 |
-| `runtime_crashed` | 进程运行时 | 子进程异常退出/管道关闭 | 否 |
-| `protocol_error` | 运行时 | ready/response 版本、worker、能力或结构不匹配 | 否 |
+| `protocol_error` | 运行时 | bundle meta/响应版本、worker、能力或结构不匹配 | 否 |
 | `raster_failed` | adapter | SVG 解析或位图生成失败 | 否 |
 | `raster_unavailable` | 门面 | 请求位图但未装配 rasterizer | 否 |
 | `internal` | 任意 | 不变量破坏、规范化失败等 | 视情况 |

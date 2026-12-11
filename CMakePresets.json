@@ -17,42 +17,39 @@
     },
     {
       "name": "dev",
-      "displayName": "Full development: thread + process, LunaSVG + QtSvg, tests",
+      "displayName": "Full development: thread, LunaSVG + QtSvg, CLI, tests",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "RENDERLOOM_BUILD_TESTS": "ON",
         "RENDERLOOM_BUILD_CLI": "ON",
         "RENDERLOOM_ENABLE_THREAD_RUNTIME": "ON",
-        "RENDERLOOM_ENABLE_PROCESS_RUNTIME": "ON",
         "RENDERLOOM_RASTER_LUNASVG": "ON",
         "RENDERLOOM_RASTER_QT": "ON"
       }
     },
     {
       "name": "release",
-      "displayName": "Full release: thread + process, LunaSVG + QtSvg, no tests",
+      "displayName": "Full release: thread, LunaSVG + QtSvg, CLI, no tests",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "RENDERLOOM_BUILD_TESTS": "OFF",
         "RENDERLOOM_BUILD_CLI": "ON",
         "RENDERLOOM_ENABLE_THREAD_RUNTIME": "ON",
-        "RENDERLOOM_ENABLE_PROCESS_RUNTIME": "ON",
         "RENDERLOOM_RASTER_LUNASVG": "ON",
         "RENDERLOOM_RASTER_QT": "ON"
       }
     },
     {
       "name": "svg-only",
-      "displayName": "SVG only: thread runtime, no raster, no CLI",
+      "displayName": "SVG only: thread runtime, no raster",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "RENDERLOOM_BUILD_TESTS": "ON",
-        "RENDERLOOM_BUILD_CLI": "OFF",
+        "RENDERLOOM_BUILD_CLI": "ON",
         "RENDERLOOM_ENABLE_THREAD_RUNTIME": "ON",
-        "RENDERLOOM_ENABLE_PROCESS_RUNTIME": "OFF",
         "RENDERLOOM_RASTER_LUNASVG": "OFF",
         "RENDERLOOM_RASTER_QT": "OFF"
       }
@@ -66,7 +63,6 @@
         "RENDERLOOM_BUILD_TESTS": "ON",
         "RENDERLOOM_BUILD_CLI": "OFF",
         "RENDERLOOM_ENABLE_THREAD_RUNTIME": "OFF",
-        "RENDERLOOM_ENABLE_PROCESS_RUNTIME": "OFF",
         "RENDERLOOM_RASTER_LUNASVG": "OFF",
         "RENDERLOOM_RASTER_QT": "OFF"
       }

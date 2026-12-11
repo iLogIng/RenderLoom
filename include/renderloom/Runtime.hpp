@@ -67,7 +67,8 @@ public:
     RuntimeEnv(const RuntimeEnv&) = delete;
     RuntimeEnv& operator=(const RuntimeEnv&) = delete;
 
-    // "thread" or "process". Diagnostic only.
+    // Short diagnostic name. The built-in runtime reports "thread"; host-provided
+    // runtimes may report their own name.
     [[nodiscard]] virtual std::string_view name() const = 0;
 
     // The renderer kind this runtime executes. The facade rejects a request
@@ -88,7 +89,7 @@ public:
 
     virtual void cancelAll() = 0;
 
-    // Cancels outstanding work, joins every worker and child process. After it
+    // Cancels outstanding work and joins every worker. After it
     // returns no completion is invoked. Idempotent.
     virtual void shutdown() = 0;
 

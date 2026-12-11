@@ -57,7 +57,7 @@ std::unique_ptr<Renderer> createRenderer(RendererConfig, std::string* errorMessa
 - `cancelAll` 等价于对当前所有活动句柄调用 `cancel`。
 - `shutdown`：
   - 幂等，可从多个线程调用（后到者等待完成）；
-  - 取消未完成任务、join 所有运行时与后处理线程、回收子进程；
+  - 取消未完成任务、join 所有运行时与后处理线程；
   - 返回后不再调用任何回调；
   - 析构函数调用 `shutdown`，因此析构是阻塞的。
 - `renderSync` 是非虚便利方法：内部 `submit` + 条件变量；禁止在回调内调用。

@@ -1,7 +1,5 @@
 // Builds the four renderer bundles and a hash manifest.
 //
-//   dist/mathjax-worker.mjs   qjs process worker (NDJSON over qjs:std)
-//   dist/mermaid-worker.mjs
 //   dist/mathjax-embed.mjs    embedded runtime module (no qjs:std)
 //   dist/mermaid-embed.mjs
 //
@@ -25,7 +23,6 @@ const RENDERERS = [
 
 // Each entry imports exactly one engine, so a bundle never carries both.
 const VARIANTS = [
-  { mode: 'process', suffix: 'worker', external: ['qjs:std'] },
   { mode: 'embed', suffix: 'embed', external: [] },
 ];
 

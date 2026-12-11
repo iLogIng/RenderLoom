@@ -8,9 +8,9 @@
 
 - 项目：RenderLoom，独立、可嵌入的 SVG 渲染运行时。
 - 版本：0.1.0，spike 实现与接口化重构阶段；API 未冻结。
-- 桌面 Linux 已有构建、测试与基准证据；Android 证据缺失；Windows 进程运行时未实现。
+- 桌面 Linux 已有构建、测试与基准证据；Android 证据缺失；Windows 未验证。
 - RenderLoom 不是 locvas、SoulsEngine 或任何聊天客户端的一部分。
-- 当前重点：thread-only 重构（见 `docs/THREAD_ONLY_REFACTOR.md`）；R1/R2 暂缓。
+- 当前重点：thread-only 收尾（见 `docs/THREAD_ONLY_REFACTOR.md`）；R1/R2 暂缓。
 - 允许为了接口纪律重构，但不允许无说明地改变公开契约。
 
 ## 一、文档权威与变更流程
@@ -20,15 +20,16 @@
 冲突时按以下顺序取舍，并先报告冲突，不静默修改：
 
 1. `docs/Interface/`：接口签名、所有权、线程、生命周期、错误与取消语义；
-2. `docs/PROTOCOL.md`：内部线协议 v1；
+2. `docs/PROTOCOL.md`：线程内部 JSON 桥接 v1；
 3. `DESIGN.md`：架构理由、取舍、性能与安全边界；不得与 Interface 冲突；
 4. `docs/Implement/`：后端实现说明，非规范；
 5. `docs/FLOW.md`：运行顺序、状态机与失败路径；解释性，不定义字段；
 6. `docs/STATUS.md`、`spikes/report.md`：当前状态、缺口与测量；
 7. `docs/ROADMAP.md`：计划、优先级与验收；不定义接口行为；
 8. `docs/THREAD_ONLY_REFACTOR.md`：阶段性重构记录、风险与实施顺序；
-9. `README.md`：使用入口；不定义契约；
-10. 本文件：协作与操作规则，不定义产品行为。
+9. `docs/decisions/`：ADR；待定/已定决策的背景与取舍；
+10. `README.md`：使用入口；不定义契约；
+11. 本文件：协作与操作规则，不定义产品行为。
 
 ### 接口变更流程
 
@@ -90,15 +91,14 @@
 | 工作区 | 职责 | 依赖方向 |
 |---|---|---|
 | `include/renderloom/` | 公开抽象、值类型、错误、句柄 | 标准库 |
-| `src/core/` | 门面、JobTable、SVG 规范化、后处理、线协议 | 标准库 |
-| `src/runtime/LanePool.*` | 两个运行时共享的 lane 调度 | core |
+| `src/core/` | 门面、JobTable、SVG 规范化、后处理、JSON 桥接 | 标准库 |
+| `src/runtime/LanePool.*` | lane 调度 | core |
 | `src/runtime/thread/` | QuickJS-ng 线程运行时 | core + QuickJS-ng |
-| `src/runtime/process/` | qjs 子进程运行时 | core + POSIX |
 | `src/raster/` | LunaSVG / QtSvg 位图 adapter | core + 对应库 |
 | `js/` | MathJax/Mermaid bundle 与构建入口 | Node 仅构建时 |
 | `tests/` | 契约、对齐、并发、CLI 回归 | 库与组件 |
 | `docs/Interface/` | 签名、所有权、线程、错误、取消 | 正式契约 |
-| `docs/Implement/` | QuickJS、进程、bundle、LunaSVG 细节 | 后端实现 |
+| `docs/Implement/` | QuickJS、bundle、LunaSVG 细节 | 后端实现 |
 | `third_party/` | 固定版本第三方源码 | 只读或脚本获取 |
 | `tools/` | 依赖获取、bundle 构建、CLI、测量 | 构建与开发 |
 
@@ -114,11 +114,11 @@
 4. 公开头只使用标准 C++ 类型；`JobHandle` 使用 `index + generation`。
 5. `submit`/`cancel`/`shutdown` 的所有权与回调线程必须写进接口文档。
 6. 取消、超时、崩溃、内存上限、队列上限必须有确定行为，并有测试。
-7. 同一 fixtures 在 process 与 thread 运行时输出应对齐；差异必须有文档解释。
+7. 同一 fixtures 由 thread golden 精确回归；更新 golden 必须显式。
 8. SVG 清洗是 QtSvg/嵌入兼容层，不是完整安全白名单；不得宣称完整沙箱。
 9. 库不读环境变量、不读配置文件、不写用户目录；路径和资源由宿主注入。
-10. 线程运行时是默认路径；内置 process runtime 计划在 R1/R2 后删除，
-    需要硬隔离的宿主在独立进程中运行整个 Renderer。
+10. 线程运行时是唯一内置执行宿主；需要硬隔离的宿主在独立进程中运行整个
+    Renderer。
 11. renderer-js 由 bundle 承担，不新增按引擎划分的 C++ 类。
 12. 后处理与执行宿主分离：规范化/光栅化不进入 `RuntimeEnv`。
 
@@ -194,7 +194,6 @@ ctest --preset dev
 ## 十、安全边界
 
 - JS bundle 是随包分发的受信任代码；MathJax/Mermaid 源码是不可信输入。
-- 进程运行时只提供进程级资源限制，不是 OS 沙箱；
   线程运行时没有崩溃隔离，QuickJS 原生崩溃会杀死宿主。
 - SVG 清洗只做尺寸/颜色/基础 active-content 处理，不是完整白名单。
 - 不记录源码、SVG、用户内容、stderr 原文或密钥到持久日志。
@@ -254,7 +253,6 @@ clangd --check=include/renderloom/Renderer.hpp
 ## 十四、当前缺口
 
 - Android NDK/JNI 证据缺失。
-- 进程运行时仅 POSIX；已计划在 R1/R2 后随 thread-only 删除。
 - 没有 install/export 和 `find_package(RenderLoom)`。
 - 线程运行时无崩溃隔离。
 - 没有缓存、背压、空闲 worker 退出。

@@ -8,15 +8,15 @@
 #include "renderloom/Errors.hpp"
 #include "renderloom/Types.hpp"
 
-// NDJSON v1 wire protocol between the host and a qjs renderer worker.
+// Internal JSON envelope between the host and an embedded renderer bundle.
 //
-// One UTF-8 JSON object per line. The worker sends `ready` first, then one
-// `response` per `request`; `shutdown` asks the worker to exit. The protocol
-// carries text only: no paths, no binaries, no host objects.
+// The thread runtime passes one JSON object to the bundle and receives one JSON
+// response. The request/response helpers are the active path; the ready and
+// shutdown helpers are retained as internal compatibility code for the bundle
+// metadata and tests.
 //
-// The protocol is an internal contract between the process runtime and the
-// bundles shipped with this repository. It is documented but not a public
-// extension point.
+// The envelope carries text only: no paths, no binaries, no host objects. It is
+// an implementation detail, not a public extension point.
 
 namespace renderloom::detail::protocol {
 

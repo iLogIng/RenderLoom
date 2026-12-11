@@ -10,7 +10,7 @@
 RenderLoom 是一个独立的、可嵌入的 SVG 渲染运行时：
 
 - 宿主提交 MathJax / Mermaid 源码和参数；
-- 库在进程内线程或独立子进程中执行 JavaScript；
+- 库在进程内线程中执行 JavaScript；硬隔离由宿主进程负责；
 - 输出规范化 SVG，可选栅格化为位图；
 - 不包含会话、Provider、工具、UI、文档模型、缓存目录或应用配置。
 
@@ -23,11 +23,10 @@ RenderLoom 是一个独立的、可嵌入的 SVG 渲染运行时：
 ### 目标
 
 - 将渲染内核从宿主中剥离；
-- 同一套 JS 渲染代码可运行在 thread 与 process 两种执行宿主；
+- JS 渲染代码运行在内嵌 QuickJS-ng 线程运行时；
 - 并发、超时、取消、内存上限、崩溃恢复是库内建语义；
 - core 不依赖 Qt、QuickJS、LunaSVG 或具体文档模型；
 - runtime 与 raster 可替换，宿主显式装配；
-- 进程与线程运行时共享同一协议与 fixtures，输出可对齐。
 
 ### 非目标
 
@@ -52,7 +51,6 @@ Host
 
 RuntimeEnv
   -> thread backend: QuickJS-ng + renderer-js bundle
-  -> process backend: qjs child process + NDJSON v1 + renderer-js bundle
 
 renderer-js
   -> MathJax 3.2.2
@@ -73,7 +71,6 @@ CMake 组件：
 ```
 renderloom::core            类型、错误、句柄、门面、后处理、SVG 规范化、线协议
 renderloom::runtime-thread  内嵌 QuickJS-ng
-renderloom::runtime-process qjs 子进程（POSIX）
 renderloom::raster-lunasvg  LunaSVG 位图
 renderloom::raster-qtsvg    QtSvg 位图
 renderloom::renderer        core 的门面别名
@@ -119,7 +116,7 @@ public:
 };
 ```
 
-`RuntimeEnv` 不暴露 `QThread`、`QProcess`、`JSContext` 或 qjs CLI。
+`RuntimeEnv` 不暴露 `QThread`、`QProcess`、`JSContext` 或具体 JS 引擎 CLI。
 
 ### SvgRasterizer
 
@@ -197,26 +194,15 @@ Renderer (core)
 
 ## 6. 执行宿主
 
-### process runtime
-
-- POSIX；qjs 子进程；NDJSON v1；
-- 崩溃、超时、内存上限可以丢弃进程并重建；
-- `RLIMIT_AS` / `RLIMIT_CPU`；杀进程组；写管道时屏蔽并消费 SIGPIPE；
-- 适合桌面隔离；
-- Windows 需要新的 `CreateProcess` + Job Object 实现；
-- Android 不把 QProcess 作为核心方案。
-
-### thread runtime
-
 - 嵌入 QuickJS-ng；每 lane 一个 `JSRuntime`/`JSContext`；
 - QuickJS 堆上限与中断处理器；
 - 中断/超时后销毁并重建 context，不复用不一致状态；
 - Android/iOS 可行路径；
-- 无线程级崩溃隔离：原生崩溃会杀死宿主；
-- 回调线程和取消语义由接口文档明确。
+- 没有崩溃隔离，也没有 OS 级 CPU/内存限制；原生崩溃会杀死宿主；
+- 需要硬隔离的宿主在独立进程中运行整个 `Renderer`，由宿主定义 IPC。
 
-`RuntimeCapabilities` 暴露 `isolation`、`hardCancel`、`memoryLimit`、
-`maxConcurrentJobs`，不假装两种后端等价。
+`RuntimeEnv` 仍是公开注入点，宿主可以实现自己的隔离代理；仓库内只提供
+thread 实现。`RuntimeCapabilities` 用于描述具体 RuntimeEnv 的能力。
 
 ## 7. 后处理与 SVG 规范化
 
@@ -250,13 +236,12 @@ PostPipeline 按固定步骤处理：
 | `unsupported_kind` | 运行时服务错误 kind | RuntimeEnv |
 | `source_too_large` | 源码超限 | 门面 / worker |
 | `result_too_large` | 输出超限 | 门面 / worker |
-| `js_startup_failed` | bundle/进程/context 初始化失败 | 执行宿主 |
+| `js_startup_failed` | bundle/context 初始化失败 | 执行宿主 |
 | `render_failed` | 渲染器正常报告失败 | MathJax / Mermaid |
 | `timeout` | 请求超时 | 执行宿主 |
 | `cancelled` | 显式取消 | 调度层 |
 | `shutdown` | 关闭导致取消 | 调度层 |
 | `memory_limit` | JS 堆上限 | 线程运行时 |
-| `runtime_crashed` | 子进程退出 | 进程运行时 |
 | `protocol_error` | 版本/消息不匹配 | 运行时 |
 | `raster_failed` / `raster_unavailable` | 位图失败/缺失 | adapter / 门面 |
 | `internal` | 不变量破坏 | 任意 |
@@ -270,7 +255,7 @@ PostPipeline 按固定步骤处理：
 C++ namespace: renderloom
 CMake package: RenderLoom
 facade target: renderloom::renderer
-component targets: renderloom::core / ::runtime-thread / ::runtime-process
+component targets: renderloom::core / ::runtime-thread
                    / ::raster-lunasvg / ::raster-qtsvg
 CLI: renderloom
 Android module（预留）: renderloom-render
@@ -324,16 +309,16 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 
 - MathJax 对同一输入确定输出；
 - Mermaid 固定 seed、字面颜色、关闭 CSS 变量输出；
-- process 与 thread 对同一 fixtures 输出逐字节一致（13/13）；
+- thread 输出由 13 个 golden fixtures 精确回归；
 - bundle 构建可复现，manifest 记录 SHA-256 与大小；
 - API 0.x：允许破坏性变更，但必须先改 `docs/Interface/` 并说明迁移；
-- 进程线协议 v1 是内部契约，不作为公共扩展承诺；
+- 线程内 JSON 桥接是内部实现，不作为公共扩展协议；
 - 渲染器/bundle 版本进入宿主缓存键，升级需使旧缓存失效。
 
 ## 15. 安全边界
 
 - JS bundle 是随包分发的受信任代码；源码是不可信输入；
-- 进程运行时提供资源限制，不是 OS 沙箱；
+- 线程运行时提供 QuickJS 资源上限，不是 OS 沙箱；
 - 线程运行时没有崩溃隔离；
 - SVG 清洗是兼容层，不是完整白名单；
 - 不提供网络、文件系统或宿主对象给 JS；
@@ -347,22 +332,15 @@ compile database 是 CMake 生成物，不进入源码树，也不作为接口�
 | 依赖注入 | 显式装配 | 全局注册表 / ServiceLocator：隐式全局状态，Android 裁剪困难 |
 | 句柄 | `index + generation` | 单调 `uint64` id：无法表达槽位复用与失效，长期运行会无限增长 |
 | 运行时数量 | 每 kind 一个 RuntimeEnv | 单 runtime 同时管 math/mermaid：bundle、lane 与内存策略无法独立 |
-| 桌面默认 | process | thread 默认：失去崩溃隔离；实测线程并不显著更快 |
 | 后处理位置 | 独立 worker 池 | 运行时内做 raster：执行宿主耦合光栅库；completion 线程做 raster：串行化 |
 | 渲染器扩展 | JS bundle + 数据描述 | 每引擎一个 C++ 类：行为全在 JS，C++ 类会变成空壳并分散知识 |
 | 公开类型 | 标准 C++ | Qt 类型：限制 Android、非 Qt 宿主与 ABI |
 | 错误通道 | 错误码 | 异常跨 ABI：不稳定且宿主难以统一处理 |
 | 协议 | 内部 v1 | 公共协议：在 API 冻结前承诺过重 |
 
-> 2026-12-10 后续方向（已确认，待实施）：删除内置 process runtime，改为 thread-only；
-> 需要硬隔离的宿主在独立进程中运行整个 `Renderer`，由宿主定义 IPC。表中的
-> “桌面默认 process”、`runtime-process` 组件和 NDJSON v1 描述的是当前实现；
-> R1/R2 验证后再更新本文与实现。
-
 ## 17. 开放问题
 
 - Android NDK/JNI 构建、资产加载与 `isolatedProcess` 是否需要；
-- Windows 进程运行时的实现与分发；
 - 缓存接口是否进入库，还是只提供稳定 cache key；
 - `install/export` 与 `find_package(RenderLoom)` 的包布局；
 - SVG 完整白名单与 XML 解析依赖的取舍；
@@ -378,7 +356,6 @@ include/renderloom/        公共头（CamelCase .hpp）
 src/core/                  门面、JobTable、PostPipeline、SvgDocument、WorkerProtocol
 src/runtime/               公共 lane 调度
 src/runtime/thread/        QuickJS-ng 线程运行时
-src/runtime/process/       qjs 进程运行时
 src/raster/                LunaSVG / QtSvg adapter
 js/                        bundle 构建输入与 dist（Node 仅构建时）
 tools/                     CLI、依赖获取、bundle 构建、测量
@@ -391,8 +368,8 @@ docs/Implement/            后端实现说明
 
 已完成：
 
-- 桌面 Linux 上 thread/process 双运行时；
-- 13 个 fixtures 逐字节一致；
+- 桌面 Linux 上 thread 运行时；
+- 13 个 fixtures 的 thread golden；
 - 超时、取消、崩溃、内存上限、队列上限；
 - LunaSVG/QtSvg 位图；
 - 接口化重构与 CMake 组件拆分；
@@ -401,7 +378,6 @@ docs/Implement/            后端实现说明
 缺口：
 
 - Android NDK/JNI 证据缺失；
-- 进程运行时仅 POSIX（计划随 thread-only 删除）；
 - 没有 install/export 与 `find_package(RenderLoom)`；
 - 线程运行时无崩溃隔离；
 - 没有缓存、背压、空闲 worker 退出；
@@ -415,7 +391,7 @@ docs/Implement/            后端实现说明
 - 依赖抽象，而不是第三方库接口；
 - 后端实现不进入公开头；
 - 只有真实多实现才抽象；QuickJS-ng 暂不插件化；
-- 先让 process/thread 共享 conformance，再讨论优化；
+- 以 thread golden 作为 conformance 基线；
 - 不把应用级便利演变成库级耦合；
 - 任何安全承诺必须与实现的隔离级别一致；
 - 性能数据以可复现的测量方法为准，不用单次结果做承诺。

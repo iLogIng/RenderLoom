@@ -13,14 +13,15 @@ enum class RuntimeIsolation {
 
 RENDERLOOM_API std::string_view toString(RuntimeIsolation isolation);
 
-// What a runtime guarantees. The two shipped backends are not interchangeable,
-// and hosts must be able to see that instead of assuming parity.
+// What a runtime guarantees. The repository ships only the in-process thread
+// runtime; hosts may provide their own RuntimeEnv (for example an IPC proxy) and
+// report different capabilities.
 struct RuntimeCapabilities {
     RuntimeIsolation isolation = RuntimeIsolation::thread;
-    // Process runtimes can kill the execution host; thread runtimes can only
-    // interrupt JavaScript cooperatively.
+    // True only when the runtime can terminate its execution host; the built-in
+    // thread runtime can only interrupt JavaScript cooperatively.
     bool hardCancel = false;
-    // JavaScript heap limit (thread) or address-space limit (process).
+    // True when the runtime enforces its memoryLimitBytes.
     bool memoryLimit = false;
     // Configured number of lanes.
     std::uint32_t maxConcurrentJobs = 1;

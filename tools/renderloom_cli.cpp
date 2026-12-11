@@ -8,7 +8,6 @@
 // global registry.
 
 #include "renderloom/LunaSvgRaster.hpp"
-#include "renderloom/ProcessRuntime.hpp"
 #include "renderloom/QtSvgRaster.hpp"
 #include "renderloom/Renderer.hpp"
 #include "renderloom/ThreadRuntime.hpp"
@@ -80,8 +79,6 @@ struct Options {
     std::map<std::string, std::string> themeVars;
     std::string foreground = "#000000";
 
-    std::string runtime = "process";
-    std::string qjsPath;
     std::string bundleDir;
     int mathWorkers = 1;
     int mermaidWorkers = 1;
@@ -125,8 +122,6 @@ Request:
                                in gathered/aligned so MathJax breaks lines
 
 Runtime:
-  --runtime process|thread     worker backend (default: process)
-  --qjs PATH                   qjs executable (default: $RENDERLOOM_QJS, build tree, PATH)
   --bundle-dir DIR             renderer bundles (default: $RENDERLOOM_BUNDLE_DIR,
                                ./js/dist, build tree)
   --math-workers N             MathJax lanes (default: 1)
@@ -241,55 +236,6 @@ std::filesystem::path executableDirectory()
         return std::filesystem::current_path(error);
     }
     return path.parent_path();
-}
-
-bool executableExists(const std::filesystem::path& path)
-{
-    std::error_code error;
-    return std::filesystem::exists(path, error) && ::access(path.c_str(), X_OK) == 0;
-}
-
-std::string findInPath(const std::string& name)
-{
-    const char* pathVariable = std::getenv("PATH");
-    if (pathVariable == nullptr) {
-        return {};
-    }
-    std::string paths(pathVariable);
-    std::size_t begin = 0;
-    while (begin <= paths.size()) {
-        const auto end = paths.find(':', begin);
-        const std::string entry
-            = paths.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
-        if (!entry.empty()) {
-            const auto candidate = std::filesystem::path(entry) / name;
-            if (executableExists(candidate)) {
-                return candidate.string();
-            }
-        }
-        if (end == std::string::npos) {
-            break;
-        }
-        begin = end + 1;
-    }
-    return {};
-}
-
-// Runtime defaults, resolved from the environment and the executable location.
-// No build-machine path is compiled into the binary.
-std::string defaultQjsPath()
-{
-    if (const char* value = std::getenv("RENDERLOOM_QJS"); value != nullptr && *value != '\0') {
-        return value;
-    }
-    const auto directory = executableDirectory();
-    for (const auto& candidate : {directory / "qjs", directory / "third_party/quickjs-ng/qjs",
-                                  directory / "../../third_party/quickjs-ng/qjs"}) {
-        if (executableExists(candidate)) {
-            return std::filesystem::weakly_canonical(candidate).string();
-        }
-    }
-    return findInPath("qjs");
 }
 
 std::string defaultBundleDirectory()
@@ -415,51 +361,31 @@ struct Assembly {
 
 std::unique_ptr<RuntimeEnv> makeRuntime(Kind kind, const Options& options, std::string* error)
 {
+#if defined(RENDERLOOM_CLI_HAS_THREAD_RUNTIME)
     const int lanes = kind == Kind::math ? options.mathWorkers : options.mermaidWorkers;
     const std::string bundleName = kind == Kind::math ? "mathjax" : "mermaid";
 
-    if (options.runtime == "thread") {
-#if defined(RENDERLOOM_CLI_HAS_THREAD_RUNTIME)
-        renderloom::ThreadRuntimeConfig config;
-        config.kind = kind;
-        config.lanes = lanes;
-        config.maxQueue = options.maxQueue;
-        config.requestTimeout = std::chrono::milliseconds(
-            options.timeoutMs > 0 ? options.timeoutMs : (kind == Kind::math ? 10000 : 15000));
-        config.memoryLimitBytes = options.memoryMb * 1024 * 1024;
-        const std::string path
-            = (std::filesystem::path(options.bundleDir) / (bundleName + "-embed.mjs")).string();
-        bool ok = false;
-        config.embeddedBundle = readFileText(path, &ok);
-        if (!ok || config.embeddedBundle.empty()) {
-            *error = "cannot read embedded bundle: " + path;
-            return nullptr;
-        }
-        return renderloom::createThreadRuntime(config, error);
-#else
-        *error = "this build has no thread runtime component";
-        return nullptr;
-#endif
-    }
-
-    if (options.runtime != "process") {
-        *error = "unknown runtime: " + options.runtime;
-        return nullptr;
-    }
-#if defined(RENDERLOOM_CLI_HAS_PROCESS_RUNTIME)
-    renderloom::ProcessRuntimeConfig config;
+    renderloom::ThreadRuntimeConfig config;
     config.kind = kind;
     config.lanes = lanes;
     config.maxQueue = options.maxQueue;
     config.requestTimeout = std::chrono::milliseconds(
         options.timeoutMs > 0 ? options.timeoutMs : (kind == Kind::math ? 10000 : 15000));
     config.memoryLimitBytes = options.memoryMb * 1024 * 1024;
-    config.qjsPath = options.qjsPath;
-    config.workerScriptPath
-        = (std::filesystem::path(options.bundleDir) / (bundleName + "-worker.mjs")).string();
-    return renderloom::createProcessRuntime(config, error);
+
+    const std::string path
+        = (std::filesystem::path(options.bundleDir) / (bundleName + "-embed.mjs")).string();
+    bool ok = false;
+    config.embeddedBundle = readFileText(path, &ok);
+    if (!ok || config.embeddedBundle.empty()) {
+        *error = "cannot read embedded bundle: " + path;
+        return nullptr;
+    }
+    return renderloom::createThreadRuntime(config, error);
 #else
-    *error = "this build has no process runtime component";
+    (void)kind;
+    (void)options;
+    *error = "this build has no thread runtime component";
     return nullptr;
 #endif
 }
@@ -920,7 +846,6 @@ int runBench(const Options& options)
                                   / static_cast<double>(latencies.size());
     const json output{
         {"ok", failures == 0},
-        {"runtime", options.runtime},
         {"workers", options.workers},
         {"count", count},
         {"failures", failures},
@@ -998,10 +923,6 @@ std::optional<Options> parseArguments(int argc, char** argv, int* exitCode)
             options.display = false;
         } else if (argument == "--wrap-linebreaks") {
             options.wrapLineBreaks = true;
-        } else if (argument == "--runtime") {
-            options.runtime = next("--runtime");
-        } else if (argument == "--qjs") {
-            options.qjsPath = next("--qjs");
         } else if (argument == "--bundle-dir") {
             options.bundleDir = next("--bundle-dir");
         } else if (argument == "--math-workers") {
@@ -1066,9 +987,6 @@ std::optional<Options> parseArguments(int argc, char** argv, int* exitCode)
 
     if (options.bundleDir.empty()) {
         options.bundleDir = defaultBundleDirectory();
-    }
-    if (options.qjsPath.empty()) {
-        options.qjsPath = defaultQjsPath();
     }
     return options;
 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Samples peak RSS of a renderloom invocation and its qjs children.
+# Samples peak RSS of a renderloom invocation.
 #
-#   tools/measure-peak-rss.sh -- renderloom bench --kind math --runtime process
+#   tools/measure-peak-rss.sh -- renderloom bench --kind math
 #
-# The sample covers every process whose command name is "renderloom" or "qjs",
+# The sample covers every process whose command name is "renderloom",
 # so run it on an otherwise idle machine.
 
 set -euo pipefail
@@ -23,7 +23,7 @@ while kill -0 "$pid" 2>/dev/null; do
   total=0
   while read -r rss comm; do
     case "$comm" in
-      renderloom|qjs) total=$((total + rss)) ;;
+      renderloom) total=$((total + rss)) ;;
     esac
   done < <(ps -eo rss=,comm= 2>/dev/null || true)
   if (( total > peak_kb )); then

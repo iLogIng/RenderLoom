@@ -26,7 +26,7 @@ JS_Eval(bundle, JS_EVAL_TYPE_MODULE)
 
 ## 渲染
 
-- 请求先按 NDJSON v1 envelope 编码（与进程运行时共用 `WorkerCodec`）；
+- 请求按内部 JSON 请求 envelope 编码；线程桥接仍复用 `WorkerProtocol` 的编解码函数；
 - 调用 `globalThis.__renderloomRequest(json)`，然后驱动 `JS_ExecutePendingJob`：
   - JS 通过 `__renderloomEmit(responseJson)` 返回响应；
   - 宿主循环直到 emit、超时或中断；
