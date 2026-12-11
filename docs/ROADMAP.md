@@ -108,8 +108,10 @@ Markdown 预处理、文档构建和缓存路径不变。
 本仓库范围：
 
 - `runtime-thread` 的公开 API、文档与测试（已具备）；
-- `install/export` 与组件包，使外部工程可以 `find_package(RenderLoom)`；
-- bundle 安装/分发约定：库只接收宿主传入的 bundle 字符串，不读路径；
+- `install/export` 与组件包已实现；`find_package(RenderLoom)` 与最小外部
+  consumer 已验证；
+- bundle 安装到 `share/renderloom/bundles`，库只接收宿主传入的 bundle 字符串，
+  不读路径；
 - 字体 fallback、顶层换行选项（已具备）；
 - 最小 C++ 宿主示例可作为 R6，不作为 R1 验收。
 
@@ -228,7 +230,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - 远程渲染服务；
 - 以 RenderLoom 独立获取广泛外部采用为目标。
 
-## 6. 当前阶段：R1/R2 使能
+## 6. 当前阶段：R1 外部验证 / R3 分发
 
 状态：
 
@@ -238,12 +240,16 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - T2 已完成：`WorkerProtocol` 收敛为 `JsBridge`，删除 ready/shutdown/messageType
   与 shutdown 分支；线程 JSON bridge 保留；
 - T3 已完成：文档与测量收尾，spike 报告迁入 `docs/spike-report.md`；
+- R2 已完成：pugixml 策略、`svg_parse_failed`、47 个 golden；
+- R1 仓库内部分已完成：install/export、`find_package`、独立 consumer、
+  LunaSVG/QtSvg component 与安装后 CLI 已验证；
+- R1 外部 Qt M0/M1 仍由 `rich-text-render` 规划；
 - `archive/process-runtime` 已在 T3 删除；对应快照 commit 仍在历史中。
 
 约束：
 
 - `master`：当前开发分支；
-- R1/R2 已解除阻塞：install/export 与 SVG 白名单可开始。
+- R3/R4 已解除阻塞；R1 只等待外部 Qt 消费验证。
 
 详细记录见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 

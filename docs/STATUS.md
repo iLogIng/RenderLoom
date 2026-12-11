@@ -2,7 +2,7 @@
 
 - 版本：0.1.0（spike + 接口化重构，API 未冻结）
 - 日期：2026-12-11
-- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/README.md`](Interface/README.md)、[`Implement/README.md`](Implement/README.md)、[`spike-report.md`](spike-report.md)、[`perf-render.md`](perf-render.md)
+- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/README.md`](Interface/README.md)、[`Implement/README.md`](Implement/README.md)、[`spike-report.md`](spike-report.md)、[`perf-render.md`](perf-render.md)、[`Install.md`](Install.md)
 
 ## 1. 结论
 
@@ -39,6 +39,7 @@
 | T1 | 删除 process runtime/CLI/CMake/测试；thread-only 文档；保留 JSON bridge | `CMakePresets.json`、`tools/renderloom_cli.cpp` |
 | T2 | `WorkerProtocol` 收敛为 `JsBridge`，删除 ready/shutdown 残留 | `src/core/JsBridge.*`、`js/src/handle-request.mjs` |
 | T3 | 文档与 thread-only 测量收尾；spike 报告迁入 `docs/` | `docs/spike-report.md` |
+| R1 | install/export、`find_package`、外部 consumer smoke test；Qt 外部验证待外部仓库 | `docs/Install.md` |
 | R2 | pugixml 有界解析、SVG 策略、`svg_parse_failed`、聚合日志；fixtures 扩至 47 | `tests/test_svg_policy.cpp`、`tests/fixtures/`、`src/core/SvgDocument.cpp` |
 
 测试：`ctest --preset dev` 7/7 通过；`svg-only` 5/5；
@@ -57,7 +58,7 @@ thread-only 测量（2026-12-11；吞吐为单次复测，冷启动/RSS 为 2026
 | 峰值 RSS（mermaid 2 lanes） | 76.8 MiB |
 | 位图（mermaid 1360×370 @2x） | QtSvg 19ms 热/60ms 冷；LunaSVG ≈265ms |
 
-完整表格与命令见 [`spike-report.md`](spike-report.md)、[`perf-render.md`](perf-render.md)。
+完整表格与命令见 [`spike-report.md`](spike-report.md)、[`perf-render.md`](perf-render.md)、[`Install.md`](Install.md)。
 
 ## 4. 已知缺口
 
@@ -65,7 +66,6 @@ thread-only 测量（2026-12-11；吞吐为单次复测，冷启动/RSS 为 2026
 
 - **Android 无证据**：未安装 NDK，未验证 QuickJS-ng 交叉编译、JNI、资产加载、无 fork 运行。
 - **线程运行时无崩溃隔离**：QuickJS C 代码或 bundle 原生崩溃会杀死宿主。
-- **没有 install/export**：没有 `find_package(RenderLoom)` 与安装包规则。
 
 ### P1（可用性）
 
@@ -87,8 +87,7 @@ thread-only 测量（2026-12-11；吞吐为单次复测，冷启动/RSS 为 2026
 当前优先级、里程碑与验收见 [`ROADMAP.md`](ROADMAP.md)；
 thread-only 的改动面、测试策略与实施顺序见 [`THREAD_ONLY_REFACTOR.md`](THREAD_ONLY_REFACTOR.md)。
 
-1. **R1 使能**：install/export、`find_package(RenderLoom)` 与 bundle 安装规则；
-   外部 Qt 控件在 `rich-text-render` 中验证；
+1. **R1 外部验证**：内部 install/export 已完成；等待 `rich-text-render` 的 M0/M1 验证；
 2. R3：基础 Linux CI、预构建 bundle/CLI 与 manifest；
 3. R5：具备 NDK 后执行 Android 最小验证（交叉编译、资产 bundle、线程渲染）；
 4. 可选缓存接口、空闲 worker 退出。

@@ -1,0 +1,26 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# RenderLoom::core always requires Threads. QuickJS and pugixml are compiled
+# into their owning libraries and are not public dependencies.
+find_dependency(Threads)
+
+set(RenderLoom_core_FOUND TRUE)
+set(RenderLoom_renderer_FOUND TRUE)
+set(RenderLoom_runtime-thread_FOUND "@RENDERLOOM_HAS_THREAD_RUNTIME@")
+set(RenderLoom_raster-lunasvg_FOUND "@RENDERLOOM_HAS_LUNASVG@")
+set(RenderLoom_raster-qtsvg_FOUND "@RENDERLOOM_HAS_QT@")
+
+# Optional components must not force their native dependencies on consumers
+# that only request the thread runtime or core.
+if("raster-lunasvg" IN_LIST RenderLoom_FIND_COMPONENTS)
+    find_dependency(lunasvg)
+endif()
+if("raster-qtsvg" IN_LIST RenderLoom_FIND_COMPONENTS)
+    find_dependency(Qt6 COMPONENTS Gui Svg)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/RenderLoomTargets.cmake")
+
+check_required_components(RenderLoom)
