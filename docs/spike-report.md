@@ -67,10 +67,11 @@ tools/measure-peak-rss.sh -- build/dev/renderloom bench --kind math --count 300 
 
 | 场景 | lanes | 墙钟 ms | 吞吐 /s | service p50 | service p90 | JS p50 |
 |---|---:|---:|---:|---:|---:|---:|
-| MathJax 300 任务 | 4 | 788 | 380.9 | 8.2 ms | 16.4 ms | 8 ms |
-| Mermaid 120 任务 | 2 | 424 | 283.3 | 2.1 ms | 3.1 ms | 2 ms |
+| MathJax 300 任务 | 4 | 667 | 450.0 | 6.2 ms | 12.4 ms | 6 ms |
+| Mermaid 120 任务 | 2 | 400 | 299.9 | 2.1 ms | 3.1 ms | 2 ms |
 
 这是单次复测，不宣称中位数；系统负载与历史 spike 不同，跨日期数字只作量级参考。
+本轮同时应用了 PostPipeline 请求移动与 ThreadRuntime bundle 共享。
 T1/T2 删除了 process 路径并收窄 bridge；R2 只改变 post-processing（pugixml 解析/策略/序列化），thread 渲染逻辑未改变，golden 仍为 47/47。
 
 ### 4.2 冷启动与内存

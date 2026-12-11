@@ -12,7 +12,9 @@ ThreadRuntime (RuntimeEnv)
 
 - `createThreadRuntime` 校验 kind、lane 数、队列上限与 `embeddedBundle` 非空；
 - 构造时创建并启动 `LanePool`，engine 在 lane 首次取到任务时懒创建；
-- `submit` 检查 `request.kind == config.kind` 后交给 LanePool；
+- `embeddedBundle` 在构造时移入一个只读 `shared_ptr`，所有 lane 共享，不按 lane 复制；
+- `submit` 检查 `request.kind == config.kind` 后交给 LanePool；LanePool 拥有任务副本，
+  runtime 完成后 Renderer 将同一 request move 给 PostPipeline；
 - `cancel`/`cancelAll`/`shutdown` 直接转发；`capabilities()` 报告
   `isolation=thread`、`hardCancel=false`、`memoryLimit=true`。
 

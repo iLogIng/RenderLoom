@@ -238,7 +238,7 @@ void RendererImpl::onRuntimeResult(JobHandle handle, RuntimeResult raw)
     }
     slot->control->phase.store(detail::JobControl::Phase::postProcessing);
 
-    if (!post_->submit(handle, slot->request, std::move(raw), slot->control,
+    if (!post_->submit(handle, std::move(slot->request), std::move(raw), slot->control,
                        slot->submittedAt)) {
         RenderResult result;
         result.ok = false;

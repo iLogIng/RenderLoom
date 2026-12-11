@@ -24,10 +24,12 @@ public:
         laneConfig.maxQueue = config_.maxQueue;
         laneConfig.readyTimeout = config_.readyTimeout;
         laneConfig.log = config_.log;
+        // The bundle is large and read-only; every lane shares one copy.
+        auto bundle = std::make_shared<const std::string>(std::move(config_.embeddedBundle));
         // Build one embedded engine per lane.
-        laneConfig.makeEngine = [this]() -> std::unique_ptr<detail::JsEngine> {
+        laneConfig.makeEngine = [this, bundle]() -> std::unique_ptr<detail::JsEngine> {
             detail::QuickJsEngineConfig engineConfig;
-            engineConfig.bundleSource = config_.embeddedBundle;
+            engineConfig.bundleSource = bundle;
             engineConfig.workerName = std::string(workerName(config_.kind));
             engineConfig.expectedRendererVersion = config_.expectedRendererVersion;
             engineConfig.defaultTimeout = config_.requestTimeout;

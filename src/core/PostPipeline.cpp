@@ -48,14 +48,14 @@ void PostPipeline::start()
 }
 
 bool PostPipeline::submit(JobHandle handle,
-                          const RenderRequest& request,
+                          RenderRequest request,
                           RuntimeResult raw,
                           std::shared_ptr<JobControl> control,
                           std::chrono::steady_clock::time_point submittedAt)
 {
     Task task;
     task.handle = handle;
-    task.request = request;
+    task.request = std::move(request);
     task.raw = std::move(raw);
     task.control = std::move(control);
     task.submittedAt = submittedAt;

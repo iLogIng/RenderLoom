@@ -193,7 +193,7 @@ XML DOM 解析把“格式归一化”和“元素/属性策略”分开，为�
 - 同时验证 SVG 尺寸与位图文字是否截断；
 - QuickJS 字节码：先测量 `JS_Eval` 占比；字节码与 QuickJS 版本绑定，
   需要重建流程、manifest 与 Android 交叉生成；
-- 性能改动必须更新 `spike-report.md` 的方法与数据。
+- 性能改动必须更新 `spike-report.md` 的方法与数据；冷启动/热路径方向见 `perf-render.md`。
 
 ### R5 平台
 

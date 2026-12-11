@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -12,7 +13,8 @@
 namespace renderloom::detail {
 
 struct QuickJsEngineConfig {
-    std::string bundleSource; // embedded runtime module (no qjs:std)
+    // Shared by every lane; the bundle text is large and is never mutated.
+    std::shared_ptr<const std::string> bundleSource;
     std::string workerName;   // "mathjax" or "mermaid-full"
     std::string expectedRendererVersion;
     std::chrono::milliseconds defaultTimeout{10000};

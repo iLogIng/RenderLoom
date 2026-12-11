@@ -45,7 +45,7 @@ public:
     void start();
 
     bool submit(JobHandle handle,
-                const RenderRequest& request,
+                RenderRequest request,
                 RuntimeResult raw,
                 std::shared_ptr<JobControl> control,
                 std::chrono::steady_clock::time_point submittedAt);

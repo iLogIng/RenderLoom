@@ -2,7 +2,7 @@
 
 - 版本：0.1.0（spike + 接口化重构，API 未冻结）
 - 日期：2026-12-11
-- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/README.md`](Interface/README.md)、[`Implement/README.md`](Implement/README.md)、[`spike-report.md`](spike-report.md)
+- 相关：[`ARCHITECTURE.md`](ARCHITECTURE.md)、[`Interface/README.md`](Interface/README.md)、[`Implement/README.md`](Implement/README.md)、[`spike-report.md`](spike-report.md)、[`perf-render.md`](perf-render.md)
 
 ## 1. 结论
 
@@ -50,14 +50,14 @@ thread-only 测量（2026-12-11；吞吐为单次复测，冷启动/RSS 为 2026
 
 | 场景 | 结果 |
 |---|---|
-| MathJax 300 任务，4 lanes | 线程 380.9/s；service p50 ≈ 8.2ms |
-| Mermaid 120 任务，2 lanes | 线程 283.3/s；service p50 ≈ 2.1ms |
+| MathJax 300 任务，4 lanes | 线程 450.0/s；service p50 ≈ 6.2ms |
+| Mermaid 120 任务，2 lanes | 线程 299.9/s；service p50 ≈ 2.1ms |
 | 冷启动单次渲染 | math ≈ 0.10s；mermaid ≈ 0.32–0.34s |
 | 峰值 RSS（math 4 lanes） | 105.2 MiB |
 | 峰值 RSS（mermaid 2 lanes） | 76.8 MiB |
 | 位图（mermaid 1360×370 @2x） | QtSvg 19ms 热/60ms 冷；LunaSVG ≈265ms |
 
-完整表格与命令见 [`spike-report.md`](spike-report.md)。
+完整表格与命令见 [`spike-report.md`](spike-report.md)、[`perf-render.md`](perf-render.md)。
 
 ## 4. 已知缺口
 

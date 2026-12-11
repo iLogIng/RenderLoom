@@ -145,7 +145,11 @@ bool QuickJsEngine::loadBundle(std::chrono::milliseconds readyTimeout, RenderErr
 
 bool QuickJsEngine::evalModule(std::string* errorMessage)
 {
-    const std::string& source = config_.bundleSource;
+    if (!config_.bundleSource) {
+        *errorMessage = "embedded renderer bundle is missing";
+        return false;
+    }
+    const std::string& source = *config_.bundleSource;
     JSValue result = JS_Eval(context_, source.data(), source.size(), "renderloom-embed.mjs",
                              JS_EVAL_TYPE_MODULE);
     if (JS_IsException(result)) {
