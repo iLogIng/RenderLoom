@@ -90,7 +90,8 @@ target_include_directories(renderloom_core
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
-        ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/pugixml)
 # Vendored XML implementation is compiled as an object library so its warnings
 # and include paths never leak into the public core target.
 add_library(renderloom_pugixml OBJECT third_party/pugixml/pugixml.cpp)
