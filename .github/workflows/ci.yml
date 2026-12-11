@@ -73,7 +73,7 @@ jobs:
       - name: Install Qt and build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev qt6-qpa-plugins
       - name: Build and install LunaSVG
         run: tools/ci/install-lunasvg.sh
       - name: Cache QuickJS
@@ -88,7 +88,7 @@ jobs:
       - name: Verify bundle manifests
         run: python3 tools/verify-bundles.py
       - name: Configure
-        run: cmake --preset dev
+        run: cmake --preset dev -DCMAKE_PREFIX_PATH=/usr/local
       - name: Build
         run: cmake --build --preset dev
       - name: Test
@@ -109,7 +109,7 @@ jobs:
       - name: Install Qt and build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev
+          sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev qt6-qpa-plugins
       - name: Build and install LunaSVG
         run: tools/ci/install-lunasvg.sh
       - name: Cache QuickJS
@@ -124,7 +124,7 @@ jobs:
       - name: Verify bundle manifests
         run: python3 tools/verify-bundles.py
       - name: Configure release
-        run: cmake --preset release
+        run: cmake --preset release -DCMAKE_PREFIX_PATH=/usr/local
       - name: Build release
         run: cmake --build --preset release
       - name: Install

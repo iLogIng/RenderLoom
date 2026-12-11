@@ -56,14 +56,14 @@ ctest --preset svg-only --output-on-failure
 Ubuntu 依赖：
 
 ```bash
-sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev
+sudo apt-get install -y ninja-build qt6-base-dev qt6-svg-dev qt6-qpa-plugins
 tools/ci/install-lunasvg.sh
 ```
 
 然后运行 `tools/fetch-deps.sh`、`tools/build-renderers.sh`、`verify-bundles.py`：
 
 ```bash
-cmake --preset dev
+cmake --preset dev -DCMAKE_PREFIX_PATH=/usr/local
 cmake --build --preset dev
 ctest --preset dev --output-on-failure
 ```
